@@ -9,5 +9,5 @@
 deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/
-    - /bin/cp index.html 404.html .htaccess robots.txt sitemap.xml $DEPLOYPATH
+    - /bin/cp index.html 404.html privacidade.html .htaccess robots.txt sitemap.xml $DEPLOYPATH
     - /bin/cp -R assets media sites criativos audio posters videos LUCASTOSI COMPASSO aulapatologia aulafarmacologia $DEPLOYPATH
