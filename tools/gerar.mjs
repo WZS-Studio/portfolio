@@ -47,13 +47,51 @@ const leve = (p) => {
   return l && l !== p && existsSync(join(RAIZ, l)) ? ` data-leve="${hv(p).replace(/\.mp4\?/, "-leve.mp4?")}"` : "";
 };
 
+// ---------- atendimento automático ----------
+// O roteiro (conteudo/site.mjs → atendente) vira um módulo que o navegador só pede quando alguém abre o assistente.
+// As palavras de cada tema saem já limpas (sem acento, minúsculas), do mesmo jeito que o assistente limpa a pergunta.
+const atendente = C.atendente;
+const limpaPalavra = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9*]+/g, " ").trim();
+function montarAtendente(a) {
+  const erro = (m) => { throw new Error("atendente (conteudo/site.mjs): " + m); };
+  const palavras = (l, onde) => { const p = [...new Set((l || []).map(limpaPalavra).filter(Boolean))]; if (!p.length) erro(`${onde} está sem palavras`); return p; };
+  const ids = new Set();
+  for (const t of a.temas) { if (ids.has(t.id)) erro(`tema repetido: ${t.id}`); ids.add(t.id); }
+  if (!ids.has("oi")) erro('falta o tema "oi" (a resposta para sim/não soltos)');
+  const existe = (id, onde) => { if (id !== "orcamento" && !ids.has(id)) erro(`${onde} aponta para um tema que não existe: ${id}`); };
+  Object.entries(a.atalhos).forEach(([pg, l]) => l.forEach((id) => existe(id, `atalhos.${pg}`)));
+  // o assistente nunca fala preço, prazo em dias nem número de vagas: isso vai no orçamento
+  const proibido = /R\$|\b\d+\s*(dias?|semanas?|m[eê]s(es)?|vagas?)\b/i;
+  const falas = (l, onde) => [].concat(l).map((f) => { if (proibido.test(f)) erro(`${onde} fala preço, prazo ou vaga: "${f}"`); return f; });
+  return {
+    nome: a.nome, subtitulo: a.subtitulo, campo: a.campo, aviso: a.aviso, numero: whatsapp.numero,
+    saudacao: a.saudacao, convitePorPagina: a.convitePorPagina, atalhos: a.atalhos,
+    sim: a.sim.map(limpaPalavra), nao: a.nao.map(limpaPalavra), tudoBem: a.tudoBem,
+    alerta: { palavras: palavras(a.alerta.palavras, "alerta"), exceto: palavras(a.alerta.exceto, "alerta.exceto"), resposta: a.alerta.resposta },
+    naoSei: a.naoSei, zap: a.zap,
+    orcamento: { ...a.orcamento, palavras: palavras(a.orcamento.palavras, "orcamento") },
+    temas: a.temas.map((t) => {
+      (t.depois || []).forEach((id) => existe(id, `${t.id}.depois`));
+      (t.links || []).forEach((l) => { if (!l.href && !["portal", "sites", "criativos"].includes(l.pagina)) erro(`${t.id}: link sem página`); });
+      return { ...t, palavras: palavras(t.palavras, t.id), resposta: falas(t.resposta, t.id) };
+    }),
+  };
+}
+if (atendente) {
+  const destino = join(RAIZ, "assets/js/atendente-dados.js");
+  const texto = `// GERADO por tools/gerar.mjs a partir de conteudo/site.mjs (atendente). Não edite aqui: edite lá e gere de novo.\nexport default ${JSON.stringify(montarAtendente(atendente))};\n`;
+  if (!existsSync(destino) || readFileSync(destino, "utf8") !== texto) writeFileSync(destino, texto);
+}
+
 // todo módulo é pedido pelo importmap com a versão do conteúdo (import estático, import() e as libs do Three)
-const MODULOS = ["/assets/vendor/addons/RoomEnvironment.js", ...["mundo", "dispositivos", "emblema", "cafe-forma", "cursor", "medicao", "logo3d"].map((m) => `/assets/js/${m}.js`)];
+const MODULOS = ["/assets/vendor/addons/RoomEnvironment.js", ...["mundo", "dispositivos", "maleta", "emblema", "cafe-forma", "cursor", "medicao", "logo3d", ...(atendente ? ["atendente", "atendente-dados"] : [])].map((m) => `/assets/js/${m}.js`)];
 const IMPORTMAP = JSON.stringify({ imports: { three: hv("/assets/vendor/three.module.min.js"), ...Object.fromEntries(MODULOS.map((m) => [m, hv(m)])) } });
 // fontes servidas pelo próprio site (antes vinham do Google: duas conexões a mais e o IP do visitante para fora)
 // O <head> pré-carrega só as duas que aparecem grandes no topo (título e texto); a mono dos rótulos chega logo depois
 // sem disputar a rede lenta com elas (a troca dela não mexe no layout: os rótulos têm altura de linha fixa)
-const FONTES_TOPO = ["cormorant-garamond-latin-v21", "dm-sans-latin-v17"];
+// o itálico entra nos títulos de abertura das três páginas: sem o preload ele chegava depois do texto pintado,
+// trocava a largura das palavras e empurrava a abertura (CLS de 0,12 em Sites num celular com rede lenta)
+const FONTES_TOPO = ["cormorant-garamond-latin-v21", "dm-sans-latin-v17", "cormorant-garamond-italico-latin-v21"];
 
 // política de segurança (CSP): só roda script do próprio site e os blocos inline desta página (pelo hash).
 // GA4, GTM e Plausible entram sozinhos quando têm ID em conteudo/site.mjs; outra tag dentro do GTM (ex.: Pixel da Meta)
@@ -160,6 +198,7 @@ ${BASTAO.mascaras}
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></symbol>
 <symbol id="i-insta" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.6v-3.6h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M8 9h8M8 12.3h5"/></symbol>
 </defs></svg>`;
 
 const MUNDO = `<div class="mundo" aria-hidden="true"><canvas class="mundo__canvas" id="mundo"></canvas><div class="mundo__alt"><svg viewBox="0 0 424 422"><use href="#wzs-mark"/></svg></div></div><div class="veu" id="veu" aria-hidden="true"></div>`;
@@ -194,6 +233,10 @@ function rodape() {
 const DIALOGOS = `<dialog class="caso" id="caso" aria-labelledby="caso-titulo"><div class="caso__barra"><span class="mono" id="caso-rotulo">Estudo de caso</span><button class="fechar" type="button" data-fechar>Fechar ${ico("x")}</button></div><div class="caso__corpo" id="caso-corpo" tabindex="0" data-lenis-prevent></div></dialog>
 <dialog class="player" id="player" aria-label="Vídeo"><div class="player__box"><div class="player__topo"><p id="player-conta"></p><button class="fechar" type="button" data-fechar>Fechar ${ico("x")}</button></div><video id="player-video" controls playsinline preload="none"></video><p class="player__leg" id="player-leg"></p></div></dialog>
 <div class="cursor" id="cursor" aria-hidden="true"><span class="cursor__mark"><svg viewBox="0 0 24 24"><use href="#cur-mark"/></svg></span><span class="cursor__ponto"></span><span class="cursor__rotulo" id="cursor-rotulo"></span></div>`;
+
+// botão do atendimento automático: fica fora do <main>, então continua na tela quando a página troca sem recarregar.
+// O painel, o roteiro e o CSS dele só chegam no primeiro toque (app.js); data-css leva o endereço com a versão.
+const LANCADOR = atendente ? `<button class="atd-lancador" id="atd-abrir" type="button" aria-haspopup="dialog" aria-expanded="false" data-atendente="botao" data-css="${hv("/assets/css/atendente.css")}">${ico("chat")}<span class="atd-lancador__txt" data-curto="${esc(atendente.lancador)}" data-convite="${esc(atendente.convite)}">${esc(atendente.lancador)}</span></button>` : "";
 
 function doc({ pagina, universo, seo, main, dadosMundo, jsonld = [], zapFixo }) {
   const url = marca.dominio + seo.caminho;
@@ -237,6 +280,7 @@ ${topo(pagina)}
 ${main}
 ${rodape()}
 ${zapFixo ? `<div class="zapfixo" id="zapfixo"><a class="btn" href="${zapFixo.href}" target="_blank" rel="noopener" data-zap="${zapFixo.track}">${ico("zap")}${esc(zapFixo.rotulo)}</a></div>` : '<div class="zapfixo" id="zapfixo"></div>'}
+${LANCADOR}
 ${DIALOGOS}
 <script type="application/json" id="dados-mundo">${JSON.stringify(dadosMundo)}</script>
 <script src="${hv("/assets/vendor/gsap.min.js")}" defer></script>
@@ -252,7 +296,7 @@ const cab = ({ n, rotulo, titulo, lead }) => `<header class="sec__cab"><p class=
 
 const faqHtml = (faq, n) => `<section class="sec sec--leitura" id="perguntas" data-cena="leitura" aria-labelledby="t-faq">
   <div class="sec__in faq">
-    <header class="sec__cab"><p class="rotulo sobe"><b>${n}</b> Perguntas frequentes</p><h2 class="display entra" id="t-faq">${palavras(faq.titulo)}</h2>${faq.lead ? `<p class="lead sobe">${rico(faq.lead)}</p>` : ""}</header>
+    <header class="sec__cab"><p class="rotulo sobe"><b>${n}</b> Perguntas frequentes</p><h2 class="display entra" id="t-faq">${palavras(faq.titulo)}</h2>${faq.lead ? `<p class="lead sobe">${rico(faq.lead)}</p>` : ""}${atendente ? `<p class="faq__mais sobe">${esc(atendente.noFaq.texto)} <button class="btn btn--linha btn--sm" type="button" data-atendente="faq">${ico("chat")}${esc(atendente.noFaq.botao)}</button></p>` : ""}</header>
     <div class="faq__lista">${lista(faq.itens, (q) => `<details><summary>${esc(q.p)}<span class="mais-ico">${ico("mais")}</span></summary><p>${rico(q.r)}</p></details>`)}</div>
   </div>
 </section>`;
@@ -300,6 +344,24 @@ const dadosMundo = {
       { v: hv("/media/tex/feed-6.mp4"), poster: midiaV("/media/tex/feed-6.jpg"), conta: "sua.clinica.aqui", legenda: "Últimas vagas!!! Chama no direct", cor: "#00c853" },
     ],
     // o site de consultório montado no capítulo "Como eu construo": o mármore da abertura (recortes das capturas) e as capturas reais
+    // a maleta 3D do fim de Sites (assets/js/maleta.js): o que vai escrito na etiqueta de cada peça e a página que aparece na tela do site
+    maleta: sites.maleta ? { tela: midiaV("/media/sites/compasso/desk-1.webp"), fonte: `/assets/fontes/${FONTES_TOPO[0]}.woff2`, etiquetas: sites.maleta.itens.map((it) => ({ rotulo: it.preco.rotulo || "a partir de", valor: it.preco.valor, tipo: it.preco.tipo })) } : null,
+    // recepção digital (Sites): a tela de cada passo, na ordem do texto, gravada na Compasso em 2× (tools/recepcao-gravar.mjs).
+    // Vídeo com pôster (o primeiro quadro) e o rastro da câmera que aproxima dentro da tela (foco.json), ou imagem parada com o
+    // ponto para onde a câmera vai devagar (kb: x, y e zoom, em frações da tela): "inicio" é o primeiro quadro do assistente
+    // (aproxima do botão dele) e "alerta" uma captura (aproxima do aviso). celular: true = só tem a versão do celular, e no
+    // computador a cena mostra o celular na frente do notebook.
+    recepcao: (() => {
+      const R = "/media/sites/compasso/recepcao/", foco = JSON.parse(readFileSync(join(RAIZ, "media/sites/compasso/recepcao/foco.json"), "utf8"));
+      const KB = { "inicio-notebook": [0.9, 0.9, 1.35], "inicio-celular": [0.75, 0.85, 1.3], "alerta-notebook": [0.83, 0.66, 1.6], "alerta-celular": [0.46, 0.64, 1.35] };
+      const LEGENDA = { inicio: "O botão do assistente fica em todas as páginas", alerta: "Sinal de alerta: a conversa para e indica o 192" };
+      return sites.historia.recepcao.passos.map((x) => {
+        const parada = x.tela === "inicio" || x.tela === "alerta";
+        const tela = (t) => parada ? { img: midiaV(`${R}${x.tela === "inicio" ? "assistente" : "alerta"}-${t}.webp`), kb: KB[`${x.tela}-${t}`], legenda: LEGENDA[x.tela] }
+          : { v: hv(`${R}${x.tela}-${t}.mp4`), poster: midiaV(`${R}${x.tela}-${t}.webp`), foco: foco[`${x.tela}-${t}`] };
+        return { celular: !!x.celular, nb: x.celular ? null : tela("notebook"), cel: tela("celular") };
+      });
+    })(),
     obra: { faixa: midiaV("/media/sites/valter/obra-desk.webp"), faixaCel: midiaV("/media/sites/valter/obra-cel.webp"), desk: midiaV("/media/sites/valter/desk-1.webp"), cel: midiaV("/media/sites/valter/cel-1.webp") },
     cenas: CENAS_CASO.map((c) => midiaV(`/media/sites/${CASO}/cenas/${c}-wide.webp`)),
     cenasTall: CENAS_CASO.map((c) => midiaV(`/media/sites/${CASO}/cenas/${c}-tall.webp`)),
@@ -418,6 +480,13 @@ escrever("index.html", paginaPortal());
 const J = criarJornadas({ esc, rico, palavras, zap, ico, img, lista, marca, whatsapp, sites, criativos, clientes, vagas, faqHtml, casoHtml, serieHtml, doc, orgLd, faqLd, dadosMundo, hv, midiaV, leve });
 escrever("sites/index.html", J.paginaSites());
 escrever("criativos/index.html", J.paginaCriativos());
+// os links que o assistente oferece precisam cair numa seção que existe na página
+if (atendente) {
+  const paginas = { portal: "index.html", sites: "sites/index.html", criativos: "criativos/index.html" };
+  for (const t of atendente.temas) for (const l of t.links || []) {
+    if (l.ancora && !readFileSync(join(RAIZ, paginas[l.pagina]), "utf8").includes(` id="${l.ancora}"`)) throw new Error(`atendente: o link "${l.rotulo}" (${t.id}) aponta para #${l.ancora}, que não existe em ${paginas[l.pagina]}`);
+  }
+}
 const hoje = new Date().toISOString().slice(0, 10);
 escrever("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

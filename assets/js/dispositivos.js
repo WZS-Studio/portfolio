@@ -7,9 +7,11 @@
 //   c-dinheiro    para anunciar: cada clique custa, o criativo paga (no celular, um vídeo do Dr. Lucas Tosi)
 //   c-oportunidade  o vídeo chega a quem não segue
 //   s-problema    o site genérico perde o paciente: não abre, não diz a especialidade, não tem como agendar, e ele marca com outro consultório
-//   s-montagem    o site sendo construído: mensagem, design, conteúdo, celular, ação
+//   s-recepcao    a recepção digital da Compasso gravada: assistente, agenda online, pré-consulta (no celular), painel e o alerta,
+//                 com o notebook grande trocando de lado e uma câmera que aproxima dentro da tela seguindo o dedo do roteiro
 //   s-caso        o caso em destaque (landing do livro do Dr. Lucas Tosi): o notebook abre e a landing de verdade voa pela rolagem; o celular sobe pela frente
-//   s-oportunidade  do vídeo no celular até a conversa no WhatsApp
+//   s-cafe        a pausa do café (Para manter): a colher mexe, o redemoinho gira e o vapor sobe
+//   (s-montagem e s-oportunidade saíram da página de Sites em 03/12/2026; as cenas ficam aqui, sem uso, caso voltem)
 import * as THREE from "three";
 import { FORMA_CAFE, geometriasCafe } from "./cafe-forma.js";
 
@@ -25,17 +27,18 @@ const fmt = (n) => (n < 1000 ? String(Math.round(n)) : n < 1e6 ? (n / 1000).toFi
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const TELA_FRAG = /* glsl */ `
   uniform sampler2D uA, uB; uniform float uMix, uAspect, uRaio, uLuz, uTemA, uTemB, uAlpha, uBordaK;
-  uniform vec2 uEscA, uEscB; uniform vec3 uBorda;
+  uniform vec2 uEscA, uEscB; uniform vec3 uBorda; uniform vec4 uJanA;
   varying vec2 vUv;
   float sdR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-  vec3 amostra(sampler2D t, vec2 esc, float tem) { if (tem < 0.5) return vec3(0.01, 0.015, 0.03); return texture2D(t, (vUv - 0.5) * esc + 0.5).rgb; }
+  // jan: a câmera dentro da tela (deslocamento xy, escala zw); (0, 0, 1, 1) mostra a imagem inteira
+  vec3 amostra(sampler2D t, vec2 esc, float tem, vec4 jan) { if (tem < 0.5) return vec3(0.01, 0.015, 0.03); return texture2D(t, (vUv - 0.5) * esc * jan.zw + 0.5 + jan.xy).rgb; }
   void main() {
     vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
     float d = sdR(p, vec2(uAspect * 0.5, 0.5), uRaio);
     float aa = fwidth(d) * 1.5;
     float dentro = 1.0 - smoothstep(-aa, aa, d);
     if (dentro < 0.01) discard;
-    vec3 c = mix(amostra(uA, uEscA, uTemA), amostra(uB, uEscB, uTemB), uMix) * uLuz;
+    vec3 c = mix(amostra(uA, uEscA, uTemA, uJanA), amostra(uB, uEscB, uTemB, vec4(0.0, 0.0, 1.0, 1.0)), uMix) * uLuz;
     c += uBorda * (1.0 - smoothstep(0.0, 0.014, abs(d))) * uBordaK;
     gl_FragColor = vec4(c, dentro * uAlpha);
     #include <colorspace_fragment>
@@ -138,7 +141,7 @@ const ICO = {
   camera(x, cx, cy) { x.strokeStyle = "#fff"; x.lineWidth = 2.2; rr(x, cx - 12, cy - 9, 24, 18, 5); x.stroke(); x.beginPath(); x.arc(cx, cy, 5, 0, Math.PI * 2); x.stroke(); },
 };
 
-export function criarDispositivos({ scene, renderer, vista, nivel, reduce, midia = {} }) {
+export function criarDispositivos({ scene, renderer, vista, nivel, reduce, midia = {}, aquecer }) {
   const leve = nivel !== "alta";
   // tela grande (1440p, retina): vídeo 720×1280 e canvas do celular em 540×1170; nas demais, 540×960 e 432×936
   // (rede 3G ou economia de dados também fica com a versão leve)
@@ -254,7 +257,7 @@ export function criarDispositivos({ scene, renderer, vista, nivel, reduce, midia
       uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uAspect: { value: aspect }, uRaio: { value: raio },
       uLuz: { value: 1 }, uTemA: { value: 0 }, uTemB: { value: 0 }, uAlpha: { value: 1 },
       uEscA: { value: new THREE.Vector2(1, 1) }, uEscB: { value: new THREE.Vector2(1, 1) },
-      uBorda: { value: new THREE.Color("#ffd1a6") }, uBordaK: { value: 0 },
+      uBorda: { value: new THREE.Color("#ffd1a6") }, uBordaK: { value: 0 }, uJanA: { value: new THREE.Vector4(0, 0, 1, 1) },
     },
     vertexShader: VERT, fragmentShader: TELA_FRAG, transparent: true, extensions: { derivatives: true },
   });
@@ -935,6 +938,81 @@ varying float vNota;`)
     chatT.needsUpdate = true;
   }
 
+  // ---------- s-recepcao: a recepção digital da Compasso (demonstração), gravada no notebook e no celular ----------
+  // Cada passo do texto tem a sua tela (midia.recepcao, na ordem dos passos): uma gravação, que toca pelo tempo e do
+  // começo quando o passo entra, ou uma imagem parada. No computador o notebook é grande e troca de lado a cada passo
+  // (o texto vai para o lado livre); no passo da pré-consulta o celular passa à frente. Em pé, só o celular.
+  // Dentro da tela há uma câmera, como num gravador de tela com zoom: ela chega perto de onde o dedo do roteiro vai
+  // tocar e acompanha o que muda (o rastro vem da gravação: media/sites/compasso/recepcao/foco.json, feito pelo
+  // tools/recepcao-gravar.mjs); na imagem parada, aproxima devagar do ponto que importa. Para ficar nítido, o canvas
+  // recebe só o pedaço que a câmera vê (com folga) da gravação em 2×, a cada 2 quadros (3 no nível leve), e o shader
+  // anda com a câmera a cada quadro dentro desse pedaço, então o movimento fica liso mesmo com o vídeo a 30 q/s.
+  const recNbC = canvas(Math.round(1440 * ESC), Math.round(900 * ESC)), rnx = recNbC.getContext("2d"), recNbT = texCanvas(recNbC);
+  const recCelC = canvas(Math.round(540 * ESC), Math.round(1168 * ESC)), rcx = recCelC.getContext("2d"), recCelT = texCanvas(recCelC);
+  const camRec = () => ({ x: 0.5, y: 0.5, z: 1 });
+  const rec = { passo: -1, anterior: -1, t0: 0, de: 1, lado: 1, trocou: false, inicio: 0, parado: { nb: -1, cel: -1 }, luzNb: 1, cam: { nb: camRec(), cel: camRec() }, corte: { nb: null, cel: null } };
+  const FOLGA = 1.25, Z_MAX = 1.75;
+  // em pé: onde começa o texto do passo (cada passo tem uma altura); medido de vez em quando, nunca a cada quadro
+  const textoRec = { i: -1, q: -1, topo: 0.62 };
+  const topoTextoRec = (i) => {
+    if (textoRec.i !== i || quadro - textoRec.q > 30) {
+      const el = document.querySelectorAll("#cap-recepcao .passo")[i];
+      if (el) textoRec.topo = el.getBoundingClientRect().top / innerHeight;
+      textoRec.i = i; textoRec.q = quadro;
+    }
+    return textoRec.topo;
+  };
+  // o rastro gravado: { passo: 0,1 s, d: [x, y, zoom, …] } com x e y em milésimos da tela e o zoom em centésimos
+  const focoEm = (f, s) => {
+    const d = f.d, n = d.length / 3, q = clamp(s / f.passo, 0, n - 1), i = Math.floor(q), j = Math.min(n - 1, i + 1), k = q - i;
+    const v = (o) => d[i * 3 + o] + (d[j * 3 + o] - d[i * 3 + o]) * k;
+    return [v(0) / 1000, v(1) / 1000, v(2) / 100];
+  };
+  // copia para o canvas o pedaço da gravação que a câmera vê (ou, enquanto o vídeo não tem quadro, o pôster inteiro)
+  const recDesenhar = (lado, item, fonte) => {
+    const el = pronto(fonte) ? fonte : imgEl(item.poster || item.img);
+    if (!pronto(el)) return false;
+    const [c, x, t] = lado === "nb" ? [recNbC, rnx, recNbT] : [recCelC, rcx, recCelT];
+    const iw = el.videoWidth || el.naturalWidth, ih = el.videoHeight || el.naturalHeight, cam = rec.cam[lado];
+    // no celular a tela vai inteira: quem aproxima é o aparelho (a tela é estreita; recortar cortaria as linhas de texto)
+    const sc = el === fonte && lado === "nb" ? Math.min(1, FOLGA / cam.z) : 1, cx = clamp(cam.x, sc / 2, 1 - sc / 2), cy = clamp(cam.y, sc / 2, 1 - sc / 2);
+    x.drawImage(el, (cx - sc / 2) * iw, (cy - sc / 2) * ih, sc * iw, sc * ih, 0, 0, c.width, c.height);
+    rec.corte[lado] = { cx, cy, sc }; t.needsUpdate = true; return true;
+  };
+  // legenda ao lado do aparelho: o que a gravação mostra naquele segundo (os marcos do roteiro); some na troca de passo
+  let legEl = null, legTxt = null, legLado = 0, legTexto = false;
+  const legenda = (txt, ld, sobTexto = false) => {
+    legEl = legEl || document.querySelector(".rec-legenda"); if (!legEl) return;
+    if (txt !== legTxt) {
+      legTxt = txt; legEl.classList.toggle("is-on", !!txt);
+      if (txt) { legEl.lastElementChild.textContent = txt; legEl.classList.remove("troca"); void legEl.offsetWidth; legEl.classList.add("troca"); }
+    }
+    if (ld !== legLado) { legLado = ld; legEl.classList.toggle("rec-legenda--esq", ld < 0); }
+    if (sobTexto !== legTexto) { legTexto = sobTexto; legEl.classList.toggle("rec-legenda--texto", sobTexto); }
+  };
+  // o texto do passo só aparece depois que o aparelho atravessou a tela (o CSS esconde os passos sem rec-ok enquanto o
+  // capítulo tem rec-js); k = −1 esconde todos, −2 devolve o controle ao CSS (fora do capítulo)
+  let recCapEl = null, recPassosEl = [], recOk = -2;
+  const textoRec_ = (k) => {
+    if (k === recOk) return;
+    recCapEl = recCapEl || document.getElementById("cap-recepcao"); if (!recCapEl) return;
+    if (!recPassosEl.length) recPassosEl = [...recCapEl.querySelectorAll(".passo")];
+    recOk = k; recCapEl.classList.toggle("rec-js", k > -2);
+    recPassosEl.forEach((el, j) => el.classList.toggle("rec-ok", j === k));
+  };
+  // no computador: onde termina a etiqueta do capítulo ("Recepção digital"), para o celular ampliado não subir por cima dela
+  const rotuloRec = { q: -99, fim: 0.16 };
+  const fimRotuloRec = () => {
+    if (quadro - rotuloRec.q > 30) { const el = document.querySelector("#cap-recepcao .cap__rotulo"); if (el) rotuloRec.fim = el.getBoundingClientRect().bottom / innerHeight; rotuloRec.q = quadro; }
+    return rotuloRec.fim;
+  };
+  // o que a tela mostra: a janela da câmera, medida dentro do pedaço desenhado
+  const recJanela = (u, lado) => {
+    const k = rec.corte[lado], cam = rec.cam[lado];
+    if (!k || lado === "cel") { u.uJanA.value.set(0, 0, 1, 1); return; }
+    const m = 1 / (cam.z * k.sc); u.uJanA.value.set((cam.x - k.cx) / k.sc, -(cam.y - k.cy) / k.sc, m, m);
+  };
+
   // ---------- poses ----------
   // ---------- vista explodida: cada camada é uma placa com borda e etiqueta, presa à tela do aparelho ----------
   const placa = (cw, ch, w, h, cor, rotulo, nivel = 0) => {
@@ -1002,6 +1080,18 @@ varying float vNota;`)
   const alvo = { cel: { pos: new THREE.Vector3(), rot: new THREE.Euler(), s: 0 }, nb: { pos: new THREE.Vector3(), rot: new THREE.Euler(), s: 0, tampa: -0.2 } };
   const atual = { cel: { pos: new THREE.Vector3(0, -6, 0), q: new THREE.Quaternion(), s: 0.001 }, nb: { pos: new THREE.Vector3(0, -6, 0), q: new THREE.Quaternion(), s: 0.001, tampa: 1.55 } };
   let corac = [], ultimoCap = null, vooPos = -1;
+  // ---------- s-maleta: a maleta de couro do fim de Sites (assets/js/maleta.js) ----------
+  // o módulo só é baixado e montado quando a pessoa chega perto do capítulo; os shaders compilam em paralelo e o
+  // mundo.js desenha a maleta uma vez num pixel (aquecer) antes de ela aparecer, para não travar a rolagem
+  let maleta = null, maletaPedida = false;
+  const pedirMaleta = () => {
+    if (maletaPedida || !midia.maleta) return; maletaPedida = true;
+    import("./maleta.js").then(({ criarMaleta }) => criarMaleta({ ...midia.maleta, leve, renderer })).then((nova) => {
+      raiz.add(nova.grupo);
+      return (renderer?.compileAsync ? renderer.compileAsync(nova.grupo, new THREE.Camera(), scene) : Promise.resolve()).catch(() => { }).then(() => { maleta = nova; aquecer?.(nova.grupo); });
+    }).catch((e) => console.warn("maleta 3D não carregou:", e));   // a página segue sem ela
+  };
+
   function aplicar(obj, a, at, dt, k) {
     if (at.s < 0.03) at.pos.copy(a.pos);
     at.pos.x = damp(at.pos.x, a.pos.x, k, dt); at.pos.y = damp(at.pos.y, a.pos.y, k, dt); at.pos.z = damp(at.pos.z, a.pos.z, k, dt);
@@ -1025,15 +1115,25 @@ varying float vNota;`)
     const px = retrato ? 0 : VW * 0.2, py = retrato ? topo(escCel) : 0;
     const cel = alvo.cel, nb = alvo.nb;
     cel.s = 0; nb.s = 0; nb.tampa = -0.2; celU.uMix.value = 0; nbU.uMix.value = 0; celU.uBordaK.value = 0; nbU.uBordaK.value = 0; nbU.uLuz.value = 1;
-    cacos.visible = false; cafe.visible = false; if (notas) notas.visible = false;
+    celU.uJanA.value.set(0, 0, 1, 1); nbU.uJanA.value.set(0, 0, 1, 1);
+    cacos.visible = false; cafe.visible = false; if (notas) notas.visible = false; if (maleta) maleta.grupo.visible = false;
+    if (cap === "s-maleta" || cap === "s-cafe" || cap === "s-depoimento" || cap === "s-caso") pedirMaleta();
     if (cap !== "c-montagem") camReel.forEach((k) => (k.m.visible = false));
     if (cap !== "s-montagem") camSite.forEach((k) => (k.m.visible = false));
     quadro++; redesenha = reduce || cap !== ultimoCap || quadro % (leve ? 3 : 2) === 0;
-    if (cap !== ultimoCap) { corac = []; ultimoCap = cap; vooPos = -1; cacheVoo.forEach((v) => v.liberar()); }
+    if (cap !== ultimoCap) {
+      // a gravação da recepção não segue tocando escondida no capítulo seguinte
+      if (ultimoCap === "s-recepcao") { tocando?.pause(); tocando = null; legenda("", legLado); textoRec_(-2); }
+      corac = []; ultimoCap = cap; vooPos = -1; rec.passo = -1; rec.cam = { nb: camRec(), cel: camRec() }; rec.corte = { nb: null, cel: null }; cacheVoo.forEach((v) => v.liberar());
+    }
 
     if (cap === "c-problema") {
       const e = glide(faixa(p, 0, 0.12));
-      cel.pos.set(px, py - (1 - e) * 2.5, 0); cel.rot.set(0.06 - p * 0.08, -0.38 + p * 0.45, 0.02); cel.s = escCel;
+      // deitado, o celular sobe por baixo (o texto fica ao lado). Em pé o texto fica no pé da tela e o celular esperava
+      // meio à mostra em cima dele: ali ele entra pela lateral, já na altura certa
+      if (retrato) cel.pos.set(px + (1 - e) * (VW / 2 + CEL.w * escCel * 0.75), py, 0);
+      else cel.pos.set(px, py - (1 - e) * 2.5, 0);
+      cel.rot.set(0.06 - p * 0.08, -0.38 + p * 0.45, 0.02); cel.s = escCel;
       if (redesenha) desenharFeed(p * 4.4); porNaTela(celU, "A", igT, CEL_ASP, W / H);
     } else if (cap === "c-explode") {
       // 0–0,5: o celular antigo explode em cacos; 0,5–0,85: um novo chega girando com um reel bem feito
@@ -1075,7 +1175,7 @@ varying float vNota;`)
       if (!reduce && p > 0.25 && corac.length < 14 && Math.random() < 0.3) corac.push({ x: W - 60 + (Math.random() - 0.5) * 40, y: H - 650, vy: 200 + Math.random() * 180, vx: (Math.random() - 0.5) * 100, s: 30 + Math.random() * 36, a: 1, cor: Math.random() < 0.8 ? "#ff3040" : "#ff7aa2" });
       corac.forEach((c) => { c.y -= c.vy * dt; c.x += c.vx * dt + Math.sin(c.y / 40) * 1.2; c.a -= dt * 0.5; });
       corac = corac.filter((c) => c.a > 0);
-      ig({ fonte: comPoster(midia.videoSucesso, midia.posterSucesso), usuario: "felipen.med", verificado: midia.verificadoAutor, legenda: "Você prescreveria para ele?", curtidas: 50000 * cresce, comentarios: 425 * cresce, envios: 26300 * cresce, curtido: cresce > 0.05, seguindo: cresce > 0.5, coracoes: corac, corAvatar: "#b8923a" });
+      ig({ fonte: comPoster(midia.videoSucesso, midia.posterSucesso), usuario: "felipen.med", verificado: midia.verificadoAutor, legenda: "Você prescreveria para ele?", curtidas: 64800 * cresce, comentarios: 547 * cresce, envios: 31900 * cresce, curtido: cresce > 0.05, seguindo: cresce > 0.5, coracoes: corac, corAvatar: "#b8923a" });
     } else if (cap === "c-dinheiro") {
       cel.pos.set(px, py, 0); cel.rot.set(0.05, -0.3 + p * 0.25, 0.02); cel.s = escCel;
       ig({ fonte: comPoster(midia.videoCliente, midia.posterCliente), usuario: "dr.lucastosi", legenda: "Mioma: vira câncer?", verificado: midia.verificadoCliente, corAvatar: "#b8923a", seguindo: true });
@@ -1098,7 +1198,7 @@ varying float vNota;`)
       notas.instanceMatrix.needsUpdate = true;
     } else if (cap === "c-oportunidade") {
       cel.pos.set(retrato ? -VW * 0.2 : px + VW * 0.16, retrato ? topo(escCel * 0.6) - 0.2 : -0.25, 0.3); cel.rot.set(0.05, -0.5, 0.05); cel.s = escCel * 0.6;
-      ig({ fonte: comPoster(midia.videoSucesso, midia.posterSucesso), usuario: "felipen.med", verificado: midia.verificadoAutor, legenda: "Você prescreveria para ele?", curtidas: 50000, comentarios: 425, envios: 26300, curtido: true, seguindo: true, corAvatar: "#b8923a" });
+      ig({ fonte: comPoster(midia.videoSucesso, midia.posterSucesso), usuario: "felipen.med", verificado: midia.verificadoAutor, legenda: "Você prescreveria para ele?", curtidas: 64800, comentarios: 547, envios: 31900, curtido: true, seguindo: true, corAvatar: "#b8923a" });
     } else if (cap === "s-problema") {
       const e = glide(faixa(p, 0, 0.12));
       nb.pos.set(px, py - 0.35 - (1 - e) * 2.5, 0); nb.rot.set(0.16, -0.26 + p * 0.16, 0); nb.s = escNb;
@@ -1125,6 +1225,94 @@ varying float vNota;`)
         cel.pos.set((retrato ? 0.55 : VW * 0.2 + 1.2) + sai * (retrato ? 1.2 : 1.6), (retrato ? py - 0.05 : -0.42) - sai * 0.6, retrato ? 0.9 : 1.55);
         cel.rot.set(0.05, -0.4 - sai * 0.9, 0.03 - sai * 0.2); cel.s = escCel * (retrato ? 0.46 : 0.5) * Math.max(0.05, celV);
         porNaTela(celU, "A", obraCelT, CEL_ASP, 540 / 1170); porNaTela(celU, "B", imagem(ob.cel), CEL_ASP, 9 / 19.5); celU.uMix.value = faixa(kk, 5, 5.2);
+      }
+    } else if (cap === "s-recepcao") {
+      const lista = midia.recepcao || [], n = lista.length || 1, i = Math.min(n - 1, Math.floor(clamp(p) * n)), item = lista[i] || {};
+      const ladoDe = (j) => (j % 2 ? -1 : 1); // 1: aparelho à direita (texto à esquerda); −1: o contrário
+      if (i !== rec.passo) {
+        const chegando = rec.passo < 0;
+        rec.de = chegando ? ladoDe(i) : rec.lado; rec.lado = ladoDe(i); rec.anterior = chegando ? -1 : rec.passo; rec.passo = i; rec.trocou = false;
+        rec.t0 = chegando ? t - 9 : t; rec.parado = { nb: -1, cel: -1 };
+      }
+      // troca de passo (0,85 s): o aparelho atravessa para o outro lado recuando um pouco; a tela apaga no meio do
+      // caminho e acende com o conteúdo novo, o vídeo já do começo e a câmera de volta à tela inteira
+      const D = 0.85, tr = clamp((t - rec.t0) / D), ev = glide(tr), arco = Math.sin(tr * Math.PI), meio = tr >= 0.45;
+      const luz = 1 - 0.8 * arco, pulso = arco;
+      textoRec_(retrato || reduce || tr >= 0.8 ? i : -1); // com 0,8 da troca o aparelho já percorreu 94% do caminho
+      const noCel = retrato || !!item.celular, lado = noCel ? "cel" : "nb", tela = item[lado];
+      if (meio && !rec.trocou) { rec.trocou = true; rec.inicio = t; rec.cam.nb = camRec(); rec.cam.cel = camRec(); rec.corte = { nb: null, cel: null }; }
+      const cam = rec.cam[lado];
+      let fonte = null;
+      if (meio && tela?.v) {
+        const v = video(tela.v);
+        if (tocando !== v) { v.currentTime = 0; tocar(tela.v); }
+        fonte = v;
+      } else if (meio && tocando) { tocando.pause(); tocando = null; }
+      if (meio && tela) {
+        // a câmera: no vídeo segue o rastro gravado; na imagem parada aproxima devagar do ponto marcado
+        let mira = null;
+        if (tela.foco && pronto(fonte)) mira = focoEm(tela.foco, fonte.currentTime);
+        else if (tela.kb) { const q = suave(clamp((t - rec.inicio - 0.4) / 5)); mira = [0.5 + (tela.kb[0] - 0.5) * q, 0.5 + (tela.kb[1] - 0.5) * q, 1 + (tela.kb[2] - 1) * q]; }
+        if (mira && !reduce) { cam.x = damp(cam.x, mira[0], 5, dt); cam.y = damp(cam.y, mira[1], 5, dt); cam.z = damp(cam.z, mira[2], 4, dt); }
+        const meia = 0.5 / cam.z; cam.x = clamp(cam.x, meia, 1 - meia); cam.y = clamp(cam.y, meia, 1 - meia);
+        if (tela.v) { if (redesenha || rec.parado[lado] < 0) recDesenhar(lado, tela, fonte) && (rec.parado[lado] = i); }
+        else if (rec.parado[lado] !== i && recDesenhar(lado, tela, null)) rec.parado[lado] = i;
+      }
+      let leg = "";
+      if (meio && tela?.legenda) leg = tela.legenda;
+      else if (meio && tela?.foco?.marcos && pronto(fonte)) { const ms = fonte.currentTime * 1000; for (const [tm, tx] of tela.foco.marcos) if (tm <= ms + 150) leg = tx; }
+      legenda(leg, item.celular && !retrato ? -rec.lado : rec.lado, !!item.celular && !retrato); // com o celular na frente, a legenda vai para baixo do texto
+      // o próximo passo já vai baixando (o pôster e o começo do vídeo), e no fim do capítulo o voo do caso em destaque
+      const prox = lista[i + 1], pt = prox && (retrato || prox.celular ? prox.cel : prox.nb);
+      if (pt) { imgEl(pt.poster || pt.img); if (pt.v) video(pt.v); }
+      if (p > 0.75) { pegarVoo(midia.voo); pegarVoo(midia.vooCel); }
+      const e = glide(faixa(p, 0, 0.08)), perto = clamp((cam.z - 1) / (Z_MAX - 1)); // perto: 0 na tela inteira, 1 no zoom máximo
+      const ladoAgora = rec.de + (rec.lado - rec.de) * ev;
+      // notebook grande, com a borda de fora quase no limite da tela; quando a câmera aproxima, ele vem um pouco à frente e de frente
+      const sNb = Math.min(VW * 0.56 / NB.w, VH * 0.64 / NB.tampa), xLado = VW * 0.44 - NB.w * sNb * 0.46;
+      if (!retrato) {
+        const recua = item.celular ? 1 : 0, pn = lado === "nb" ? perto : 0;
+        nb.pos.set(ladoAgora * xLado + rec.lado * recua * 0.25, VH * 0.025 - 0.98 * sNb - (1 - e) * 3, 0.55 - arco * 1.5 - recua * 0.9 + pn * 0.2);
+        nb.rot.set(0.15 - pn * 0.03, -ladoAgora * 0.2 * (1 - pn * 0.5) + rec.lado * arco * 0.3, 0); nb.s = sNb;
+        porNaTela(nbU, "A", recNbT, NB_ASP, 1.6); recJanela(nbU, "nb");
+        rec.luzNb = reduce ? 1 - recua * 0.55 : damp(rec.luzNb, 1 - recua * 0.55, 6, dt);
+        nbU.uLuz.value = rec.luzNb * (lado === "nb" ? luz : 1); nbU.uBordaK.value = lado === "nb" ? pulso * 1.1 : 0;
+      }
+      if (noCel) {
+        // o celular aproxima inteiro (zoom = escala do aparelho) e sobe ou desce para deixar o ponto do roteiro (cam.y) no
+        // meio da faixa livre; a largura sempre cabe, e o que sobra em cima ou embaixo sai da tela (ou passa atrás do texto)
+        const sobe = (s, Yfaixa, yBase) => { const pc = clamp((s / sB - 1) / 0.5); return yBase + (Yfaixa - (0.5 - cam.y) * TELA.h * s - yBase) * pc; };
+        let sB;
+        if (retrato) {
+          // em pé: a faixa livre vai de baixo da etiqueta até o texto do passo; na troca de passo ele vira de um lado para o outro
+          sB = escCel * 0.88; // um pouco menor: o último passo tem botão e nota
+          // a faixa livre: de baixo da etiqueta (o papel limpa o topo) até um pouco acima do texto do passo; o aparelho
+          // nunca deixa vão nas pontas da faixa e o que passar dela fica atrás do papel
+          const s = sB * (reduce ? 1 : Math.min(cam.z, VW * 0.92 / (CEL.w * sB))), yTopo = VH / 2 - 0.62;
+          const yTexto = Math.min(yTopo - CEL.h * sB * 0.9, VH / 2 - VH * topoTextoRec(i) + 0.08);
+          let Y = sobe(s, (yTopo + yTexto) / 2, topo(sB));
+          Y = clamp(Y, Math.min(yTopo, yTexto + CEL.h * s) - CEL.h * s / 2, Math.max(yTopo - CEL.h * s / 2, yTexto + CEL.h * s / 2));
+          cel.pos.set(px, Y - (1 - e) * 2.5 - arco * 0.12, -arco * 0.7);
+          cel.rot.set(0.05 * (1 - perto), ladoAgora * 0.2 * (1 - perto * 0.7), 0.02 * ladoAgora * (1 - perto)); cel.s = s;
+        } else {
+          // no computador ele vem na frente do notebook, do lado do aparelho, e pode crescer até passar das bordas de cima e de baixo
+          sB = escCel * 0.86;
+          // o celular fica em z 1,3 (mais perto da câmera em 7,5): ali a tela tem VH·(7,5 − 1,3)/7,5 de altura. O topo dele
+          // não passa da etiqueta do capítulo e no máximo um quarto dele sai pela borda de baixo
+          const VHc = VH * (7.5 - 1.3) / 7.5, yRot = (0.5 - fimRotuloRec()) * VHc - 0.06;
+          const ent = glide(clamp((t - rec.t0 - D * 0.35) / 0.6)), sai = 1 - ent;
+          const s = Math.min(sB * (reduce ? 1 : Math.min(cam.z, 1.3)), (yRot + VHc / 2) / (0.75 * CEL.h));
+          cel.pos.set(rec.lado * (xLado - VW * 0.05) + rec.lado * sai * 1.6, Math.min(sobe(s, -0.08, -0.12), yRot - CEL.h * s / 2) - sai * 0.9, 1.3);
+          cel.rot.set(0.04 * (1 - perto), -rec.lado * 0.3 * (1 - perto * 0.6) - rec.lado * sai * 0.8, (0.03 * rec.lado - sai * 0.15) * (1 - perto)); cel.s = s * Math.max(0.05, ent);
+        }
+        porNaTela(celU, "A", recCelT, CEL_ASP, 540 / 1168); recJanela(celU, "cel");
+        celU.uLuz.value = luz; celU.uBordaK.value = pulso * 1.1;
+      } else if (lista[rec.anterior]?.celular && tr < 1) {
+        // saindo da pré-consulta: o celular desce e sai pela borda de baixo enquanto o notebook atravessa (sem encolher no meio da tela)
+        const sB = escCel * 0.86, sai = glide(clamp(tr / 0.7));
+        cel.pos.set(rec.de * (xLado - VW * 0.05) + rec.de * sai * 0.6, -0.12 - sai * (VH * 0.75 + CEL.h * sB * 0.5), 1.3 - sai * 0.4);
+        cel.rot.set(0.04 + sai * 0.3, -rec.de * 0.3, 0.03 * rec.de + sai * 0.12 * rec.de); cel.s = sB;
+        porNaTela(celU, "A", recCelT, CEL_ASP, 540 / 1168); celU.uLuz.value = 1 - sai * 0.5;
       }
     } else if (cap === "s-cafe") {
       // menos que um cafezinho: a colher mexe, o redemoinho gira e o vapor sobe
@@ -1173,7 +1361,9 @@ varying float vNota;`)
       else { if (redesenha) desenharChat(faixa(p, 0.66, 0.98), t); porNaTela(celU, "A", chatT, CEL_ASP, 540 / 1170); }
       celU.uBordaK.value = giro * 1.3;
     }
-    if (cap !== "c-explode") celU.uLuz.value = 1;
+    // a maleta se posiciona e anima sozinha, pelo tempo: aqui só chega o progresso do capítulo (negativo enquanto ele sobe)
+    if (cap === "s-maleta") maleta?.atualizar(dt, t, p, { VW, VH, retrato, reduce });
+    if (cap !== "c-explode" && cap !== "s-recepcao") celU.uLuz.value = 1;
 
     atual.nb.tampa = damp(atual.nb.tampa, nb.s > 0 ? nb.tampa : 1.55, k * 0.7, dt);
     dobradica.rotation.x = atual.nb.tampa;

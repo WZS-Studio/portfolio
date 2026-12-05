@@ -6,11 +6,25 @@
 // - estudos de caso, player de vídeo, cursor da marca e medição.
 // o mundo 3D (Three.js, ~150 KB comprimido) carrega depois do conteúdo: veja iniciar()
 const CORES = { papel: "#ffffff", creme: "#faf8f4", tinta: "#0f1724", ouro: "#b8923a", ouroClaro: "#e8d9b0", ouroEscuro: "#8a6b22" };
-const suportaWebGL = () => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } };
+// uma sonda só: diz se há WebGL e qual é a placa. O mundo usa o nome para escolher a qualidade; antes ele criava
+// outro contexto só para perguntar, e cada contexto custa caro no celular
+let placa3d = "";
+const suportaWebGL = () => {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl");
+    if (!gl) return false;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    placa3d = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || "") : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch { return false; }
+};
 // rede lenta ou economia de dados (Chrome/Android informam; Safari não): vídeos na versão leve
 const rede = navigator.connection || {};
 const redeLenta = () => !!rede.saveData || /(^|-)(2g|3g)$/.test(rede.effectiveType || "") || (rede.downlink > 0 && rede.downlink < 1.5);
 const fonteVideo = (el, leve) => (leve && el.dataset.leve) || el.dataset.src;
+// tira um vídeo de prévia da página e corta o download dele (um <video> fora da página continua baixando o arquivo)
+const soltarVideo = (v) => { if (!v) return; v.pause(); v.removeAttribute("src"); v.load(); v.parentNode?.removeChild(v); };
 import { iniciarCursor, cursorNoDialogo } from "./cursor.js";
 import { iniciarMedicao, medir, medirPagina } from "./medicao.js";
 
@@ -23,7 +37,7 @@ const fino = matchMedia("(hover: hover) and (pointer: fine)");
 const gsap = window.gsap, ST = window.ScrollTrigger;
 if (gsap && ST) gsap.registerPlugin(ST);
 
-let mundo = null, lenis = null, navegando = false, capVel = null;
+let mundo = null, lenis = null, navegando = false;
 let limpar = [];                       // funções de limpeza da página atual
 const universoDe = (path) => (/\/sites\/?/.test(path) ? "sites" : /\/criativos\/?/.test(path) ? "criativos" : "portal");
 
@@ -51,7 +65,7 @@ function iniciar() {
         l.setAttribute("fetchpriority", "low"); document.head.appendChild(l);
       }
       import("./mundo.js").then(({ criarMundo }) => {
-        mundo = criarMundo(canvas, dados);
+        mundo = criarMundo(canvas, { ...dados, placa: placa3d });
         if (!mundo) { html.classList.add("sem-3d"); return; }
         const u = html.dataset.universo;
         mundo.setUniverso(u, { imediato: true });
@@ -72,10 +86,11 @@ function iniciar() {
   if (gsap && ST && !reduz() && window.Lenis) {
     lenis = new window.Lenis({ duration: 1.05, smoothWheel: true, wheelMultiplier: 1 });
     lenis.on("scroll", ST.update);
-    let vel = 0, velQ = 0;
+    let vel = 0;
     lenis.on("scroll", (l) => { vel = Math.max(-4, Math.min(4, (l.velocity || 0) * 0.14)); });
-    // a inclinação só vale no capítulo da tela (mexer numa variável do html recalcularia a página inteira)
-    gsap.ticker.add(() => { vel *= 0.9; const q = Math.round(vel * 5) / 5; if (q !== velQ) { velQ = q; capVel?.style.setProperty("--vel", q); } mundo?.setVel?.(vel); });
+    // a velocidade da rolagem vai só para o mundo 3D. Até 05/12/2026 ela também era gravada em --vel no capítulo da tela,
+    // variável que o CSS já não usava: cada mudança recalculava o estilo dos 140 a 180 elementos do capítulo
+    gsap.ticker.add(() => { vel *= 0.9; mundo?.setVel?.(vel); });
     gsap.ticker.add((t) => lenis.raf(t * 1000));
     gsap.ticker.lagSmoothing(0);
   }
@@ -102,6 +117,7 @@ function ligarGlobais() {
       medir("clique_whatsapp", { jornada, interesse, posicao });
       return;
     }
+    if (a.dataset.atendente) { e.preventDefault(); abrirAtendente(a.dataset.atendente); return; }
     if (a.dataset.abrirCaso) { e.preventDefault(); abrirCaso(a.dataset.abrirCaso, a); return; }
     if (a.dataset.play) { e.preventDefault(); abrirVideo(a); return; }
     if (a.hasAttribute("data-fechar")) { a.closest("dialog")?.close(); return; }
@@ -135,6 +151,10 @@ function ligarGlobais() {
 
   addEventListener("popstate", () => navegar(location.pathname, { modo: "simples", push: false }));
 
+  // atendimento automático: com o mouse chegando no botão (ou o foco do teclado), o painel já começa a baixar
+  const lanc = $("#atd-abrir");
+  for (const ev of ["pointerenter", "focus"]) lanc?.addEventListener(ev, () => carregarAtendente().catch(() => {}), { once: true });
+
   // o mouse sobre a logo do topo transforma também a logo 3D no bastão de Asclépio
   document.addEventListener("pointerover", (e) => { if (e.pointerType !== "touch" && e.target.closest?.("[data-emblema]")) mundo?.setEmblema(true); });
   document.addEventListener("pointerout", (e) => { const a = e.target.closest?.("[data-emblema]"); if (a && !a.contains(e.relatedTarget)) mundo?.setEmblema(false); });
@@ -151,10 +171,49 @@ function ligarGlobais() {
 }
 
 // ---------------------------------------------------------------------------
+// Atendimento automático (o botão "Tirar dúvidas"). O painel (atendente.js), o roteiro (atendente-dados.js) e o CSS
+// só são pedidos quando a pessoa mostra que quer usar: a página não paga por ele antes disso.
+let atd = null, atdCarga = null, atdTravou = false;
+function carregarAtendente() {
+  if (!atdCarga) {
+    const botao = $("#atd-abrir");
+    const css = new Promise((ok) => {
+      const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: botao?.dataset.css || "/assets/css/atendente.css" });
+      l.onload = l.onerror = ok; document.head.appendChild(l);
+    });
+    atdCarga = Promise.all([import("./atendente.js"), css]).then(([m]) => (atd = m.criarAtendente({
+      botao, medir,
+      // no celular o painel cobre quase a tela toda: a página para de rolar e a cena 3D descansa enquanto ele está aberto
+      aoAbrir: (folha) => { if (folha) { atdTravou = true; lenis?.stop(); mundo?.pausar(); } },
+      aoFechar: () => { if (atdTravou) { atdTravou = false; lenis?.start(); mundo?.retomar(); } },
+    })));
+    atdCarga.catch(() => { atdCarga = null; });
+  }
+  return atdCarga;
+}
+function abrirAtendente(origem) {
+  const botao = $("#atd-abrir");
+  botao?.classList.remove("is-convite"); botao?.classList.add("is-carregando");
+  carregarAtendente().then((a) => a.alternar(origem)).catch(() => { /* sem rede: o WhatsApp do topo continua lá */ }).finally(() => botao?.classList.remove("is-carregando"));
+}
+// no celular o botão é só o ícone: na primeira jornada da visita ele mostra o convite por alguns segundos e recolhe
+function conviteAtendente() {
+  const botao = $("#atd-abrir"), txt = $(".atd-lancador__txt", botao || document);
+  if (!botao || !txt || document.body.dataset.pagina === "portal" || !matchMedia("(max-width: 760px)").matches) return;
+  try { if (sessionStorage.getItem("wzs-atd")) return; sessionStorage.setItem("wzs-atd", "1"); } catch { return; }
+  const aoRolar = () => { if (scrollY > 80) recolhe(); };
+  const abre = setTimeout(() => { if (atd?.aberto || scrollY > 80) return; txt.textContent = txt.dataset.convite; botao.classList.add("is-convite"); addEventListener("scroll", aoRolar, { passive: true }); }, 2600);
+  const recolhe = () => { clearTimeout(abre); clearTimeout(fecha); removeEventListener("scroll", aoRolar); botao.classList.remove("is-convite"); setTimeout(() => { if (!botao.classList.contains("is-convite")) txt.textContent = txt.dataset.curto; }, 500); };
+  const fecha = setTimeout(recolhe, 9000);
+  limpar.push(recolhe);
+}
+
+// ---------------------------------------------------------------------------
 // Navegação entre portal e jornadas mantendo o mundo 3D
 async function navegar(caminho, { modo = "circulo", x = innerWidth / 2, y = innerHeight / 2, push = true } = {}) {
   if (navegando) return;
   navegando = true;
+  if (atd?.aberto && atd.folha()) atd.fechar({ foco: false });      // no celular a folha sai da frente da página nova
   const destino = universoDe(caminho);
   const veu = $("#veu");
   const pedido = fetch(caminho, { headers: { "X-WZS": "1" } }).then((r) => (r.ok ? r.text() : Promise.reject(r.status)));
@@ -245,6 +304,7 @@ function iniciarPagina() {
   if (pag === "criativos") jornadaCriativos();
   barraFixa();
   avisoRolar();
+  conviteAtendente();
   montarAntes();
   requestAnimationFrame(() => ST?.refresh());
 }
@@ -354,7 +414,7 @@ function capitulos() {
     const nome = cap.dataset.cap;
     const passos = $$(".passo", cap), veu = $(".cap__veu", cap);
     const contador = $("[data-contador]", cap), barras = $$(".barras", cap), prog = $$("[data-progresso]", cap);
-    const trilhas = $$(".trilha", cap), editor = $(".editor", cap), tc = $("[data-tc]", cap);
+    const trilhas = $$(".trilha", cap), agulha = $(".editor__cabeca", cap), tc = $("[data-tc]", cap);
     const linhas = $$(".ln", cap), abas = $$(".codigo__abas span", cap), rodape = $("[data-camada]", cap);
     const notif = $(".notif", cap), notifN = $$("[data-conta]", cap), notifL = $$(".notif__lista li", cap);
     const nomesCamada = $$(".passo .passo__titulo", cap).slice(1).map((h) => h.textContent);
@@ -366,7 +426,7 @@ function capitulos() {
       // editor de vídeo: cada trilha entra na sua faixa; a agulha corre pela linha do tempo
       if (trilhas.length) {
         trilhas.forEach((tr, i) => tr.classList.toggle("is-on", p >= 0.12 + i * 0.14));
-        editor.style.setProperty("--prog", Math.min(1, p / 0.9).toFixed(3));
+        agulha?.style.setProperty("--prog", Math.min(1, p / 0.9).toFixed(3));
         const seg = Math.min(40, p / 0.9 * 40); tc.textContent = "00:00:" + String(Math.floor(seg)).padStart(2, "0");
       }
       // editor de código: as linhas de cada camada são "digitadas" dentro da faixa dela
@@ -411,20 +471,34 @@ function capitulos() {
       }
       if (contador) {
         const k = faixa(p, 0.56, 0.9), n = +contador.dataset.contador * (1 - Math.pow(1 - k, 3));
-        contador.textContent = k >= 1 ? contador.dataset.final : n >= 1000 ? Math.round(n / 1000) + " mil" : Math.round(n).toString();
+        contador.textContent = k >= 1 || n >= 999500 ? contador.dataset.final : n >= 1000 ? Math.round(n / 1000) + " mil" : Math.round(n).toString();
       }
       barras.forEach((b) => b.style.setProperty("--p", faixa(p, 0.62, 0.74).toFixed(3)));
       prog.forEach((b) => b.style.setProperty("--p", p.toFixed(3)));
     };
+    let foraDoPalco = null;   // só na maleta: o que mostrar quando o capítulo solta (ver abaixo)
     const st = ST.create({
       trigger: cap, start: "top top", end: "bottom bottom",
       onUpdate: (self) => { if (self.isActive) aplicar(self.progress); },
       onToggle: (self) => {
-        if (self.isActive) { ativo = cap; capVel = cap; aplicar(self.progress); mundo?.pulsar(1.15); }
-        else { passos.forEach((el) => el.classList.remove("is-on")); passoAtual = -1; if (capVel === cap) { cap.style.setProperty("--vel", 0); capVel = null; } if (ativo === cap) { ativo = null; mundo?.setCap(null); mundo?.setMergulho(0); if (veu) veu.style.opacity = "0"; } }
+        if (self.isActive) { ativo = cap; aplicar(self.progress); mundo?.pulsar(1.15); }
+        else { passos.forEach((el) => el.classList.remove("is-on")); passoAtual = -1; if (ativo === cap) { ativo = null; mundo?.setCap(null); mundo?.setMergulho(0); if (veu) veu.style.opacity = "0"; foraDoPalco?.(); } }
       },
     });
     limpar.push(() => st.kill());
+    // a maleta não aparece nem some de repente: sobe junto com a página antes de o capítulo prender (progresso de −1 a 0)
+    // e vai embora com ela depois que ele solta (de 1 a 2)
+    if (nome === "s-maleta") {
+      const mostrar = (base, self) => { if (self.isActive && !ativo) { mundo?.setCena(cap.dataset.cena); mundo?.setCap(nome, base + self.progress); } };
+      const fora = (start, end, base) => ST.create({
+        trigger: cap, start, end,
+        onUpdate: (self) => mostrar(base, self),
+        onToggle: (self) => { if (!self.isActive && !ativo) mundo?.setCap(null); },
+      });
+      const antes = fora("top bottom", "top top", -1), depois = fora("bottom bottom", "bottom top", 1);
+      foraDoPalco = () => { mostrar(-1, antes); mostrar(1, depois); };   // o capítulo soltou: quem assume é a faixa de antes ou a de depois
+      limpar.push(() => { antes.kill(); depois.kill(); });
+    }
   });
   limpar.push(() => { mundo?.setCap(null); mundo?.setMergulho(0); });
 }
@@ -438,7 +512,7 @@ function carrosseis() {
     const tocarCentro = (c) => {
       if (centro === c) return;
       centro = c; cards.forEach((x) => x.classList.toggle("is-centro", x === c));
-      if (previa) { previa.pause(); previa.remove(); previa = null; }
+      if (previa) { soltarVideo(previa); previa = null; }
       const tela = c && $(".cart__tela", c);
       if (!tela || reduz() || !fino.matches) return;
       previa = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "metadata", src: fonteVideo(tela, true) });
@@ -450,12 +524,18 @@ function carrosseis() {
       const p = st2 ? st2.progress : 0;
       const max = trilho.scrollWidth - innerWidth;
       trilho.style.transform = `translate3d(${(-p * max).toFixed(1)}px,0,0)`;
+      // o ponto de fuga acompanha o meio da tela. Era o meio da fita inteira: os cartões de trás escorregavam para um
+      // lado e, no celular, o vizinho entrava por cima do cartão do centro
+      trilho.style.perspectiveOrigin = `${(p * max + innerWidth / 2).toFixed(0)}px 50%`;
       const meio = innerWidth / 2; let perto = null, dmin = 1e9;
-      cards.forEach((c) => {
-        const r = c.getBoundingClientRect(), d = (r.left + r.width / 2 - meio) / innerWidth;
-        const ad = Math.min(1, Math.abs(d) * 1.6);
+      // primeiro todas as leituras, depois as escritas: ler a posição de um cartão logo depois de mexer no anterior
+      // obrigava o navegador a recalcular o estilo uma vez por cartão, a cada quadro
+      const ds = cards.map((c) => { const r = c.getBoundingClientRect(); return (r.left + r.width / 2 - meio) / innerWidth; });
+      cards.forEach((c, i) => {
+        const d = ds[i], ad = Math.min(1, Math.abs(d) * 1.6);
         c.style.transform = `rotateY(${(-d * 38).toFixed(1)}deg) translateZ(${(-ad * 160).toFixed(0)}px) scale(${(1.08 - ad * 0.22).toFixed(3)})`;
         c.style.filter = `brightness(${(1 - ad * 0.45).toFixed(2)})`;
+        c.style.zIndex = String(Math.round((1 - ad) * 20));   // o do centro por cima dos vizinhos
         if (Math.abs(d) < dmin) { dmin = Math.abs(d); perto = c; }
       });
       tocarCentro(perto);
@@ -730,7 +810,7 @@ function previas() {
   let atual = null, timer = 0;
   const parar = () => {
     clearTimeout(timer);
-    if (atual) { const v = $("video", atual); v?.pause(); v?.remove(); atual.classList.remove("is-previa"); atual = null; }
+    if (atual) { soltarVideo($("video", atual)); atual.classList.remove("is-previa"); atual = null; }
   };
   const entrar = (e) => {
     const b = e.target.closest?.(".vid__tela"); if (!b || b === atual || b.closest(".cart")) return;

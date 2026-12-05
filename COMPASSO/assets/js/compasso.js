@@ -191,29 +191,5 @@
     if (dlg) dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   });
 
-  /* ---------- montar a mensagem (página Agendar) ---------- */
-  bloco('agendar', function () {
-    var comp = doc.querySelector('[data-compositor]');
-    if (comp) {
-      var previa = comp.querySelector('[data-previa]'), botao = comp.querySelector('[data-compositor-botao]');
-      var TEXTO = {
-        checkup: 'agendar o check-up cardiológico', consulta: 'agendar uma consulta com cardiologista', duvida: 'tirar uma dúvida sobre o check-up cardiológico',
-      };
-      var monta = function () {
-        var oque = comp.querySelector('[name=oque]:checked').value, quem = comp.querySelector('[name=quem]:checked').value;
-        var para = quem === 'mim' ? 'para mim' : 'para uma pessoa da minha família';
-        var msg = oque === 'duvida'
-          ? 'Olá! Quero ' + TEXTO.duvida + (quem === 'mim' ? '.' : ', ' + para + '.')
-          : 'Olá! Quero ' + TEXTO[oque] + ' ' + para + '. Pode me passar os horários disponíveis' + (oque === 'checkup' ? ' e o preparo?' : '?');
-        previa.textContent = msg;
-        botao.setAttribute('data-wa', msg);
-        if (!demo) botao.href = botao.href.replace(/text=.*/, 'text=' + encodeURIComponent(msg));
-      };
-      comp.addEventListener('change', monta);
-      comp.addEventListener('submit', function (e) { e.preventDefault(); });
-      monta();
-    }
-  });
-
   window.COMPASSO = { demo: demo };
 })();

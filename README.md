@@ -76,6 +76,15 @@ node tools/voo.mjs lucas-tosi-clinica
 
 Gera os pacotes `.bin` em `media/sites/<projeto>/` e a curva de ritmo (gravações longas são lidas de N em N quadros, para ficar perto de 300). Os seis quadros parados que aparecem enquanto o voo baixa ficam em `media/sites/<projeto>/cenas/c0…c5-wide.webp` e `-tall.webp`. Depois rode `node tools/gerar.mjs`.
 
+### Atendimento automático (o botão “Tirar dúvidas”)
+
+O assistente das três páginas segue o roteiro `atendente` de `conteudo/site.mjs`: procura na pergunta as `palavras` de cada tema e responde com a `resposta`. Não usa I.A., não chama servidor e não guarda nada. A conversa fica no navegador da pessoa e só sai pelo link do WhatsApp, quando ela toca nele (o pedido de orçamento vai resumido na mensagem). O que ela digita não vai para a medição: só o id do tema e a opção escolhida.
+
+- Para mudar ou acrescentar uma resposta, edite `atendente.temas` e rode `node tools/gerar.mjs`. O gerador grava o roteiro em `assets/js/atendente-dados.js` (não edite esse arquivo) e recusa resposta com preço, prazo em dias ou número de vagas: isso vai no orçamento.
+- Cada resposta repete o que o site já afirma (perguntas frequentes, maleta, processo). Pergunta sem tema cai em “não sei responder por aqui” e oferece mandar a dúvida para a equipe.
+- Quem fala em emergência de saúde recebe o 192 e o 188 (`atendente.alerta`); quem chega procurando consulta é avisado de que a WZS não é clínica.
+- O painel (`assets/js/atendente.js`), o roteiro e o CSS (`assets/css/atendente.css`) só são baixados quando alguém passa o mouse ou toca no botão. No computador o botão fica no canto de baixo à direita; no celular, logo abaixo do WhatsApp do topo, porque os capítulos escrevem até o pé da tela.
+
 ### Sites de demonstração dentro do portfólio
 
 `LUCASTOSI/` (landing do livro, no ar) e `COMPASSO/` (site da clínica fictícia Compasso, feito em `Si/compasso`) são cópias do `dist/` de cada projeto, com caminhos relativos. Para atualizar a Compasso: `node tools/gerar.mjs` em `Si/compasso` e copie o `dist/` de novo para `COMPASSO/`. O `.htaccess` leva `/compasso` (qualquer caixa) para `/COMPASSO/`.

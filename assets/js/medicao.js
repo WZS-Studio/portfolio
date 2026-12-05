@@ -1,6 +1,8 @@
 // Medição das ações principais. Configure os IDs em conteudo/site.mjs (medicao) e gere as
 // páginas de novo. Sem ID configurado, os eventos só vão para window.dataLayer (pronto para GTM).
 // Eventos: escolha_especialidade, abrir_projeto, reproduzir_video, clique_whatsapp.
+// Do atendimento automático: abrir_assistente, assistente_tema (interesse = id do tema), assistente_sem_resposta,
+// assistente_pedido_inicio e assistente_pedido (interesse = a opção escolhida). O que a pessoa digita nunca é medido.
 // Nunca envie dados pessoais: só nomes de especialidade, projeto, vídeo e posição do botão.
 
 const PERMITIDOS = new Set(["especialidade", "origem", "projeto", "video", "conta", "jornada", "interesse", "posicao", "destino"]);

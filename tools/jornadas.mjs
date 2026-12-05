@@ -32,12 +32,20 @@ export function criarJornadas(h) {
     + cm.camadas.map((c, i) => passo((0.12 + i * 0.14).toFixed(3), (i === cm.camadas.length - 1 ? 1.01 : 0.26 + i * 0.14).toFixed(3),
       `<p class="passo__n mono">${n2(i + 1)} / ${n2(cm.camadas.length)}${c.trilha ? ` · trilha ${esc(c.trilha)}` : c.arquivo ? ` · ${esc(c.arquivo)}` : ""}</p><h3 class="passo__titulo display">${esc(c.nome)}</h3><p class="passo__texto">${rico(c.texto)}</p>`)).join("");
 
-  const capitulo = ({ id, cap, altura, cena, alt, rotulo, rotuloId, conteudo, extra = "", cls = "" }) => `
+  // recepção digital: 00 é a abertura do capítulo; os demais levam "01 / 05 · nome" e o último, o botão da demonstração
+  const recepcaoPassos = (rc, id) => { const f = faixas(rc.passos.length), n = rc.passos.length - 1;
+    return rc.passos.map((x, i) => passo(f[i][0], f[i][1], (i ? `<p class="passo__n mono">${n2(i)} / ${n2(n)} · ${esc(x.nome)}</p>` : "")
+      + titulo(x.titulo, x.texto, i ? "h3" : "h2", i ? "" : id)
+      + (x.demo && rc.demo ? `<div class="passo__acoes"><a class="btn" href="${esc(rc.demo.url)}" target="_blank" rel="noopener" data-cursor="Abrir demonstração">${esc(rc.demo.rotulo)} ${ico("seta")}</a></div><p class="passo__fonte">${esc(rc.demo.nota)}</p>` : ""),
+      // os passos trocam de lado com o notebook: nos ímpares o texto fica à direita (só no computador)
+      i % 2 ? "passo--dir" : "")).join(""); };
+
+  const capitulo = ({ id, cap, altura, cena, alt, rotulo, rotuloId, conteudo, extra = "", cls = "", centro = false }) => `
 <section class="cap${cls ? " " + cls : ""}" id="${id}" data-cap="${cap}" data-cena="${cena}" style="--altura:${altura}"${rotuloId ? ` aria-labelledby="${rotuloId}"` : ""}>
   <div class="cap__palco">
     ${alt ? `<figure class="cap__alt" aria-hidden="true">${img(alt, "")}</figure>` : ""}
     ${rotulo ? `<p class="cap__rotulo rotulo"><b>${esc(rotulo)}</b></p>` : ""}
-    <div class="cap__texto">${conteudo}</div>
+    <div class="cap__texto${centro ? " cap__texto--centro" : ""}">${conteudo}</div>
     ${extra}
   </div>
 </section>`;
@@ -133,9 +141,13 @@ export function criarJornadas(h) {
     comentar: '<svg viewBox="0 0 24 24"><path d="M20.2 11.6a8.1 8.1 0 0 1-11.8 7.2L3.8 20l1.3-4.2a8.1 8.1 0 1 1 15.1-4.2z"/></svg>',
     enviar: '<svg viewBox="0 0 24 24"><path d="M21 3 3.2 10.4l7.3 2.9L13.4 21z"/><path d="m21 3-10.5 10.3"/></svg>',
   };
+  // o vídeo da vitrine é o mesmo que a cena 3D já tocou num capítulo anterior: o endereço tem de ser idêntico ao que ela pede
+  // (o -leve com a marca do arquivo principal, como em assets/js/dispositivos.js) e no mesmo modo (crossorigin), senão o
+  // navegador não reaproveita e baixa o arquivo de novo (eram 2,7 MB a mais em Criativos, medido em 05/12/2026)
+  const comoNo3d = (p) => (p.endsWith("-leve.mp4") ? hv(p.slice(0, -9) + ".mp4").replace(".mp4?", "-leve.mp4?") : hv(p));
   const vitrine = (vt) => !vt ? "" : `<div class="vitrine${vt.patrocinado ? " vitrine--anuncio" : ""}" style="--av:${vt.cor}" aria-hidden="true">
           <div class="vitrine__cel"><div class="vitrine__tela">
-            <video muted loop playsinline preload="none" data-poster="${midiaV(vt.poster)}" data-src="${hv(vt.video)}"></video>
+            <video muted loop playsinline preload="none" crossorigin="anonymous" data-poster="${midiaV(vt.poster)}" data-src="${comoNo3d(vt.video)}"></video>
             <span class="vitrine__ig">
               ${vt.patrocinado ? "" : '<b class="vitrine__reels">Reels</b>'}
               <span class="vitrine__acoes">${[["curtir", vt.curtidas], ["comentar", vt.comentarios], ["enviar", vt.envios]].map(([k, n]) => `<i>${IG[k]}${n ? `<small>${esc(n)}</small>` : ""}</i>`).join("")}</span>
@@ -183,6 +195,42 @@ export function criarJornadas(h) {
   </div>
 </section>`;
 
+  // ---------- a maleta (Sites): capítulo com a maleta de couro em 3D (assets/js/maleta.js) ----------
+  // Passos: a abertura, uma peça por vez (benefícios e o valor de mercado dela contratada à parte), a conta e o fecho.
+  // As faixas são as mesmas de FAIXAS em assets/js/maleta.js (0,08 · 0,74 · 0,90): mude nos dois lugares.
+  const maletaPassos = (m) => {
+    const n = m.itens.length, A = 0.08, B = 0.74, C = 0.9, f = (x) => x.toFixed(3);
+    const preco = (it) => `<p class="mal__preco"><span class="mal__rot">${esc(m.mercado)}</span><b>${it.preco.rotulo === "no mercado" ? "" : `<small>${esc(it.preco.rotulo || "a partir de")}</small> `}${esc(it.preco.valor)}</b><i>${esc(it.preco.tipo)}</i></p>`;
+    return passo("0", f(A), `<h2 class="passo__titulo display" id="t-mal">${palavras(m.titulo)}</h2><p class="passo__texto">${rico(m.lead)}</p>`, "passo--abre")
+      + m.itens.map((it, i) => passo(f(A + ((B - A) * i) / n), f(A + ((B - A) * (i + 1)) / n), `
+        <p class="passo__n mono">${n2(i + 1)} / ${n2(n)}</p>
+        <h3 class="passo__titulo display">${esc(it.nome)}</h3>
+        ${it.tec?.length ? `<p class="mal__tec">${lista(it.tec, (t) => `<span>${esc(t)}</span>`)}</p>` : ""}
+        <p class="passo__texto">${rico(it.chamada)}</p>
+        <ul class="mal__lista">${lista(it.beneficios, (x) => `<li>${rico(x)}</li>`)}</ul>
+        ${preco(it)}`, "passo--peca")).join("")
+      + passo(f(B), f(C), `<h3 class="passo__titulo display">${palavras(m.total.titulo)}</h3>
+        <ul class="mal__conta">${lista(m.itens, (it) => `<li><span>${esc(it.nome)}</span><b>${esc(it.preco.valor)}</b><i>${esc(it.preco.tipo)}</i></li>`)}</ul>
+        <p class="mal__total"><span class="mal__rot">${esc(m.total.rotulo)}</span><b>${esc(m.total.unico)} <em>+</em> ${esc(m.total.mensal)}</b>${m.total.ano ? `<small>${esc(m.total.ano)}</small>` : ""}</p>
+        <p class="passo__fonte">${esc(m.nota)}</p>`, "passo--conta")
+      + passo(f(C), "1.010", `<h3 class="passo__titulo display">${palavras(m.fechoCap.titulo)}</h3><p class="passo__texto">${rico(m.fechoCap.texto)}</p>`, "passo--fecho");
+  };
+  // depois do capítulo: a frase, o botão do WhatsApp, as vagas, os caminhos menores e de onde vêm os valores
+  const maletaFimHtml = (m, pl, v) => `
+<section class="sec planos maleta-sec" id="planos" data-cena="leitura" aria-labelledby="t-planos">
+  <div class="sec__in">
+    <div class="maleta__fim">
+      <h2 class="maleta__frase display entra" id="t-planos">${palavras(m.fecho)}</h2>
+      <div class="maleta__acoes sobe"><a class="btn btn--grande" href="${zap(m.mensagem)}" target="_blank" rel="noopener" data-zap="sites|maleta|planos">${ico("zap")} ${esc(m.cta)}</a><p class="maleta__resposta">${rico(m.resposta)}</p></div>
+      ${vagaSelo(v)}
+      <p class="maleta__menor sobe">${esc(m.menor)} ${lista(pl.itens.filter((x) => x.slug !== "site-do-zero"), (it) => `<a class="maleta__chip" href="${zap(whatsapp.mensagens.sites(it.interesse))}" target="_blank" rel="noopener" data-zap="sites|${esc(it.interesse)}|maleta">${esc(it.nome)} ${ico("seta")}</a>`)}</p>
+    </div>
+    <div class="maleta__nota sobe"><p>${esc(m.nota)}</p>${m.fontes?.length ? `<details><summary>De onde vêm os valores</summary><ul>${lista(m.fontes, (f) => `<li>${esc(f.item)}: ${(f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener nofollow">${esc(f.nome)} ↗</a>` : esc(f.nome)).replace(/R\$ /g, () => "R$&nbsp;")}${f.data ? ` · ${esc(f.data)}` : ""}</li>`)}</ul></details>` : ""}</div>
+    ${selo(sites.parceria, false)}
+    <p class="contato__alt sobe">Prefere escrever do seu jeito? <a href="${zap(whatsapp.mensagens.geral)}" target="_blank" rel="noopener" data-zap="sites|geral|planos">${esc(whatsapp.exibicao)}</a> <a href="mailto:${esc(marca.email)}">${esc(marca.email)}</a></p>
+  </div>
+</section>`;
+
   const faqCurto = (faq) => faqHtml(faq, "").replace('<p class="rotulo sobe"><b></b> Perguntas frequentes</p>', '<p class="rotulo sobe"><b>Dúvidas</b></p>');
   const heroHtml = (h, msgZap, track, sec) => `<section class="hero hero--curto" id="inicio" data-cena="hero" aria-labelledby="t-hero">
   <div class="hero__in"><div class="hero__copy">
@@ -198,12 +246,15 @@ export function criarJornadas(h) {
   function paginaSites() {
     const s = sites, hi = s.historia;
     const cmd = hi.caso, md = s.projetos.find((p) => p.slug === cmd.projeto), cl = clientes.find((x) => x.slug === (md?.cliente || cmd.projeto));
-    const obra = s.projetos.find((p) => p.slug === "valter");
     const secoes = [];
-    secoes.push(heroHtml(s.hero, whatsapp.mensagens.sitesGeral, "sites", `<a class="btn btn--linha" href="#cap-caso">Ver o caso em destaque ${ico("dir")}</a>`));
+    secoes.push(heroHtml(s.hero, whatsapp.mensagens.sitesGeral, "sites", `<a class="btn btn--linha" href="#cap-recepcao">${esc(s.hero.ctaSecundario)} ${ico("dir")}</a>`));
     secoes.push(expande("abre-sites", hi.abertura, "s-problema"));
     secoes.push(capitulo({ id: "cap-problema", cap: "s-problema", altura: 240, cena: "fundo", rotulo: hi.problema.rotulo, rotuloId: "t-sp", conteudo: passos(hi.problema.passos, "t-sp") }));
-    secoes.push(capitulo({ id: "cap-montagem", cap: "s-montagem", altura: 340, cena: "painel", cls: "cap--painel", alt: obra?.capturas?.desktop?.[0], rotulo: hi.montagem.rotulo, rotuloId: "t-sm", conteudo: camadasPassos(hi.montagem, "t-sm"), extra: codigoSite(hi.montagem) }));
+    // a recepção digital da Compasso gravada no notebook e no celular (assets/js/dispositivos.js, cena s-recepcao);
+    // a logo sai de cena ("texto"): com o aparelho à direita e passos de duas linhas, ela ficava em cima do título
+    secoes.push(capitulo({ id: "cap-recepcao", cap: "s-recepcao", altura: 360, cena: "texto", cls: "cap--recepcao", alt: "/media/sites/compasso/recepcao/painel-notebook.webp", rotulo: hi.recepcao.rotulo, rotuloId: "t-sr", conteudo: recepcaoPassos(hi.recepcao, "t-sr"),
+      // legenda do que a gravação mostra naquele segundo (preenchida pelo dispositivos.js); decorativa: o texto do passo já conta tudo
+      extra: `<p class="rec-legenda mono" aria-hidden="true"><i></i><span></span></p>` }));
     const fm = faixas(cmd.passos.length);
     // cena "caso": a logo desce para o canto de baixo, longe do nome do cliente e do notebook
     secoes.push(capitulo({ id: "cap-caso", cap: "s-caso", altura: 340, cena: "caso", alt: md?.capturas?.desktop?.[0], rotulo: cmd.rotulo, rotuloId: "t-mg",
@@ -229,10 +280,11 @@ export function criarJornadas(h) {
     }
     secoes.push(carrossel({ id: "projetos", cena: "trabalhos", rotulo: "Projetos", titulo: "Os sites por trás dos números.", itens: s.projetos, card: cartSite,
       extra: s.maisProjetos?.length ? `<p class="outros__mais">Também: ${lista(s.maisProjetos, (m, i) => `${i ? " · " : ""}${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.nome)} ↗</a>` : esc(m.nome)}`)}</p>` : "" }));
-    secoes.push(capitulo({ id: "cap-oportunidade", cap: "s-oportunidade", altura: 220, cena: "fundo", rotulo: hi.oportunidade.rotulo, rotuloId: "t-so", conteudo: passos(hi.oportunidade.passos, "t-so") }));
-    if (hi.cafe) secoes.push(capitulo({ id: "cap-cafe", cap: "s-cafe", altura: 220, cena: "fundo", rotulo: hi.cafe.rotulo, rotuloId: "t-sc", conteudo: passos(hi.cafe.passos, "t-sc") }));
+    // a pausa do café: a xícara 3D (cena s-cafe) com a manutenção ao lado
+    if (hi.manter) secoes.push(capitulo({ id: "cap-manter", cap: "s-cafe", altura: 220, cena: "texto", rotulo: hi.manter.rotulo, rotuloId: "t-sc", conteudo: passos(hi.manter.passos, "t-sc") }));
     secoes.push(expande("convite-sites", hi.convite, ""));
-    secoes.push(planosHtml(s.planos, vagas.sites, "sites", whatsapp.mensagens.sites, () => "codigo"));
+    if (s.maleta) secoes.push(capitulo({ id: "cap-maleta", cap: "s-maleta", altura: 430, cena: "texto", cls: "cap--maleta", rotulo: s.maleta.rotulo, rotuloId: "t-mal", conteudo: maletaPassos(s.maleta) }));
+    secoes.push(s.maleta ? maletaFimHtml(s.maleta, s.planos, vagas.sites) : planosHtml(s.planos, vagas.sites, "sites", whatsapp.mensagens.sites, () => "codigo"));
     secoes.push(faqCurto(s.faq));
     const templates = `<div hidden>${lista(s.projetos, (pj) => `<template id="caso-${pj.slug}">${casoHtml(pj)}</template>`)}</div>`;
     return doc({
@@ -280,7 +332,7 @@ export function criarJornadas(h) {
 </section>`);
 
     // conteúdo médico na frente; séries com publicar: false e vídeos com oculto: true ficam guardados no conteúdo, fora do carrossel
-    const ordem = ["dr-lucastosi", "felipen-med", "marcas-proprias", "nilo", "wzs-studio"];
+    const ordem = ["dr-lucastosi", "dra-kiane", "felipen-med", "marcas-proprias", "nilo", "wzs-studio"];
     const noAr = c.series.filter((se) => se.publicar !== false);
     const organicos = [...noAr].sort((a, b) => ordem.indexOf(a.slug) - ordem.indexOf(b.slug)).flatMap((se) => se.videos.filter((v) => !v.oculto).map((v) => ({ ...v, conta: se.conta, foto: se.foto, verificado: se.verificado })));
     secoes.push(carrossel({ id: "trabalhos", cena: "trabalhos", rotulo: "Para o perfil", titulo: "Os vídeos por trás dos números.", itens: organicos, card: cartVideo }));

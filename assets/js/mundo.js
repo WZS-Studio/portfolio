@@ -160,7 +160,7 @@ const FUNDO_FRAG = /* glsl */ `
     float calma = 1.0 - uDim * 0.82;                       // seções de leitura: o desenho quase some
     float jr = 1.0 - uPortal;
 
-    // papel: branco, com o off-white quente chegando pelas bordas; os capítulos alternam entre os dois tons
+    // papel: branco, com o off-white quente chegando pelas bordas (uTom fica em 0: o tom não muda entre os capítulos)
     float tom = mix(uTomA, uTomB, kT);
     vec3 col = mix(uPapel, uCreme, clamp(tom * 0.9 + smoothstep(0.3, 1.2, length(p)) * 0.55, 0.0, 1.0));
 
@@ -269,7 +269,7 @@ export function suportaWebGL() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
 }
 
-export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps = {} } = {}) {
+export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps = {}, placa: placaDada = null } = {}) {
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mqReduce.matches;
   mqReduce.addEventListener?.("change", (e) => { reduce = e.matches; });
@@ -280,13 +280,16 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
   let nivel = coarse || Math.min(screen.width, screen.height) < 700 || (navigator.hardwareConcurrency || 8) <= 4 ? "media" : "alta";
   const pedido = new URLSearchParams(location.search).get("qualidade");
   const fixo = new URLSearchParams(location.search).get("bastao") === "1" ? 1 : 0;      // ?bastao=1 deixa a logo como bastão (para conferir)
+  // o nome da placa vem do app.js, que já abriu um contexto para saber se há WebGL; sem ele, pergunta aqui
   try {
-    const sonda = document.createElement("canvas");
-    const gl = sonda.getContext("webgl2") || sonda.getContext("webgl");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    const placa = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
+    let placa = placaDada;
+    if (placa == null) {
+      const gl = document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      placa = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
     if (/swiftshader|llvmpipe|software|basic render/i.test(placa)) nivel = "baixa";
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch { /* segue */ }
   if (["alta", "media", "baixa"].includes(pedido)) nivel = pedido;
   const leve = nivel !== "alta";
@@ -296,6 +299,9 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     renderer = new THREE.WebGLRenderer({ canvas, antialias: nivel !== "baixa", alpha: false, powerPreference: "high-performance" });
   } catch { return null; }
   let dprMax = nivel === "alta" ? 1.5 : nivel === "media" ? 1.25 : 1;
+  // piso do auto-ajuste: no computador a cena não desce abaixo da resolução da tela (até 1,25). Desenhada a 1,0 numa tela de 1,25,
+  // ela é esticada e tudo sai borrado; e a medida de quadros lentos também dispara à toa quando a aba está em segundo plano
+  const dprMin = nivel === "alta" ? Math.min(devicePixelRatio, 1.25) : 1;
   renderer.setPixelRatio(Math.min(devicePixelRatio, dprMax));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(CORES.papel);
@@ -335,12 +341,12 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
   // 9 céu · 10 bolhas · 11 vapor · 12 raios · 13 carregando · 14 código
   const PADROES = {
     "c-problema": 2, "c-explode": 3, "c-montagem": 4, "c-voz": 10, "c-sucesso": 5, numeros: 6, trabalhos: 12, "c-dinheiro": 7, anuncios: 6, "c-oportunidade": 8,
-    "s-problema": 13, "s-montagem": 14, "s-caso": 9, "s-depoimento": 7, projetos: 6, "s-oportunidade": 10, "s-cafe": 11,
+    "s-problema": 13, "s-recepcao": 8, "s-caso": 9, "s-depoimento": 7, projetos: 6, "s-cafe": 11, "s-maleta": 6,
   };
-  // capítulos em que o papel fica no off-white quente (os outros ficam no branco): os dois tons se alternam pela página
-  const CREME = new Set(["c-problema", "c-montagem", "numeros", "c-dinheiro", "c-oportunidade", "s-problema", "s-caso", "s-oportunidade"]);
+  // o papel tem o mesmo tom em todos os capítulos (branco, com o off-white nas bordas): só o desenho em ouro muda.
+  // Antes os capítulos alternavam entre branco e creme; o Felipe não quer a cor do fundo mudando (04/12/2026).
   const tomPara = (nome, imediato) => {
-    const id = PADROES[nome] ?? (st.universo === "sites" ? 1 : 0), tom = CREME.has(nome) ? 1 : 0;
+    const id = PADROES[nome] ?? (st.universo === "sites" ? 1 : 0), tom = 0;
     if (!imediato && id === fundoU.uPadB.value && tom === fundoU.uTomB.value && st.tomChave === "ok") return;
     st.tomChave = "ok";
     if (imediato || reduce) { fundoU.uPadA.value = fundoU.uPadB.value = id; fundoU.uTomA.value = fundoU.uTomB.value = tom; st.troca = 0; return; }
@@ -411,7 +417,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     });
   }
   const cTelas = telas.slice(0, 6).map((src, i) => cartao(src, 16 / 10, "tela", i));
-  const disp = criarDispositivos({ scene, renderer, nivel, reduce, midia, vista: () => ({ W, H, retrato }) });
+  const disp = criarDispositivos({ scene, renderer, nivel, reduce, midia, vista: () => ({ W, H, retrato }), aquecer: (g) => { (aquecer = aquecer || []).push(g); } });
   const cReels = reels.slice(0, 7).map((src, i) => cartao(src, 9 / 16, "reel", i));
 
   // ---------- estado ----------
@@ -424,9 +430,10 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     mergulho: 0, chegada: 0, ocioso: 0, glow: 0, pulso: 0,
     vivo: true, visivel: true, opacidade: 1,
     morph: 0, emblema: 0, vida: 0, ptrVisto: false,   // morph: 0 = logo, 1 = bastão de Asclépio
+    rolaK: 0, rolaY: 0,                              // abertura em tela em pé: quanto a logo sobe com a rolagem
   };
 
-  let W = 1, H = 1, retrato = false;
+  let W = 1, H = 1, retrato = false, altPx = 1;
   const enquadrar = (cena) => {
     const c = retrato ? { ...cena, ...cena.d } : innerWidth < 1400 ? { ...cena, ...(cena.m || {}) } : cena;
     // teto: no portal a logo fica entre duas palavras; em tela mais quadrada ela encolhe para não entrar no texto
@@ -442,7 +449,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     renderer.setPixelRatio(Math.max(0.75, Math.min(devicePixelRatio, dprMax, Math.sqrt(2.3e6 / (w * h)))));
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    retrato = w / h < 0.9;
+    retrato = w / h < 0.9; altPx = h;
     fundoU.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     fundoU.uPortrait.value = retrato ? 1 : 0;
     const v = visivel(); W = v.w; H = v.h;
@@ -471,7 +478,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
       d.pos.x = damp(d.pos.x, pos.x, 3.2, dt); d.pos.y = damp(d.pos.y, pos.y, 3.2, dt); d.pos.z = damp(d.pos.z, pos.z, 3.2, dt);
       d.rot.x = damp(d.rot.x, rot.x, 3.2, dt); d.rot.y = damp(d.rot.y, rot.y, 3.2, dt); d.rot.z = damp(d.rot.z, rot.z, 3.2, dt);
       d.op = damp(d.op, op, 4, dt); d.s = damp(d.s, sc, 3.2, dt);
-      m.position.copy(d.pos); m.rotation.copy(d.rot); m.scale.setScalar(d.s);
+      m.position.copy(d.pos); m.position.y += st.rolaY; m.rotation.copy(d.rot); m.scale.setScalar(d.s);   // rolaY: sobem com a logo
       d.uni.uOpacity.value = d.op * st.opacidade; d.uni.uTime.value = t;
       m.visible = d.op > 0.01;
       if (op > 0.01) carregar(m);
@@ -491,7 +498,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
         op = 0.85 * s * (1 - 0.85 * c); sc = retrato ? 0.42 : 0.66 + 0.08 * s;
       } else if (st.universo === "sites" && cena.cards === "orbita") {
         const a = (i / n) * Math.PI * 2 + t * (reduce ? 0 : 0.12);
-        pos = tmpV.set(st.lp.x + Math.cos(a) * orbitaRaio, st.lp.y + Math.sin(a) * orbitaRaio * 0.28 + 0.05, st.lp.z + Math.sin(a) * orbitaRaio * 0.6);
+        pos = tmpV.set(st.lp.x + Math.cos(a) * orbitaRaio, st.lp.y - st.rolaY + Math.sin(a) * orbitaRaio * 0.28 + 0.05, st.lp.z + Math.sin(a) * orbitaRaio * 0.6);
         rot = { x: 0, y: Math.atan2(Math.cos(a), 1.6) * -0.9, z: 0 };
         op = 0.55 + 0.45 * Math.max(0, Math.sin(a)); sc = (retrato ? 0.42 : 0.62) * st.ls;
       } else {
@@ -516,7 +523,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
       } else if (st.universo === "criativos" && cena.cards === "orbita") {
         const a = (i / n) * Math.PI * 2 + t * (reduce ? 0 : 0.28);
         const r = orbitaRaio * 1.05;
-        pos = tmpV.set(st.lp.x + Math.cos(a) * r, st.lp.y + Math.sin(a * 2 + t * 0.6) * 0.18 * r + Math.sin(a) * 0.32 * r, st.lp.z + Math.sin(a) * r * 0.7);
+        pos = tmpV.set(st.lp.x + Math.cos(a) * r, st.lp.y - st.rolaY + Math.sin(a * 2 + t * 0.6) * 0.18 * r + Math.sin(a) * 0.32 * r, st.lp.z + Math.sin(a) * r * 0.7);
         rot = { x: 0.1 * wob, y: Math.atan2(Math.cos(a), 1.4) * -0.9, z: (i % 2 ? 1 : -1) * 0.14 + wob * 0.08 };
         op = 0.5 + 0.5 * Math.max(0, Math.sin(a)); sc = (retrato ? 0.46 : 0.7) * st.ls;
       } else {
@@ -543,7 +550,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     // auto-ajuste: se os primeiros quadros forem lentos, baixa a resolução
     frames++; acc += dt;
     // a 1ª janela de medida tem shaders compilando e vídeos abrindo: não conta
-    if (frames >= 90) { if (acc / frames > 1 / 40 && janelas++ > 0 && dprMax > 1) { dprMax = Math.max(1, dprMax - 0.25); renderer.setPixelRatio(Math.min(devicePixelRatio, dprMax)); resize(); } frames = 0; acc = 0; }
+    if (frames >= 90) { if (acc / frames > 1 / 40 && janelas++ > 0 && dprMax > dprMin) { dprMax = Math.max(dprMin, dprMax - 0.25); renderer.setPixelRatio(Math.min(devicePixelRatio, dprMax)); resize(); } frames = 0; acc = 0; }
 
     // portal: no toque (ou mouse parado no centro), a logo respira entre os dois universos
     let alvoMix;
@@ -560,7 +567,14 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     const cd = enquadrar(cena);
     const k = reduce ? 12 : 2.4;
     st.lp.x = damp(st.lp.x, cd.x * W, k, dt);
+    // tela em pé, na abertura da jornada: a logo sobe junto com a página, como se estivesse nela. Antes ela ficava parada
+    // e o título, ao rolar, passava por cima do bastão (letra dourada em cima de objeto dourado). O deslocamento vai à
+    // parte do amortecimento (tira o do quadro anterior, amortece, põe o novo) para a logo não ficar para trás do texto
+    st.lp.y -= st.rolaY;
     st.lp.y = damp(st.lp.y, cd.y * H, k, dt);
+    st.rolaK = damp(st.rolaK, retrato && st.universo !== "portal" && st.cena === "hero" ? 1 : 0, k, dt);
+    st.rolaY = st.rolaK * Math.min(1.3, scrollY / altPx) * H;
+    st.lp.y += st.rolaY;
     st.lp.z = damp(st.lp.z, 0, k, dt);
     st.ls = damp(st.ls, cd.s, k, dt);
     st.lo = damp(st.lo, cd.o ?? 1, k, dt);
@@ -687,7 +701,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
       st.cena = nome;
       if (imediato) {
         const cd = enquadrar(CENAS[nome]);
-        st.lp.set(cd.x * W, cd.y * H, 0); st.ls = cd.s; st.lo = cd.o ?? 1; st.dim = cd.dim;
+        st.lp.set(cd.x * W, cd.y * H, 0); st.rolaY = 0; st.ls = cd.s; st.lo = cd.o ?? 1; st.dim = cd.dim;
       }
     },
     setOpacidade(o) { st.opacidade = o; },

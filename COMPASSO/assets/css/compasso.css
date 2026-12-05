@@ -447,39 +447,39 @@ button{font:inherit;color:inherit}
 .grupo{margin-top:52px}
 .grupo>.rotulo{margin-bottom:8px}
 
-/* agendar */
+/* agendar, pré-consulta e painel: o conteúdo vem do módulo de recepção (assets/recepcao); aqui só o lugar dele */
 .agenda{padding-top:0}
-.agenda-in{display:grid;gap:40px;align-items:start}
-.compositor{padding:clamp(22px,4vw,40px);background:var(--noite-2);border:1px solid var(--fio);border-radius:26px}
-.compositor fieldset{border:0;padding:0;margin:0 0 30px;min-width:0}
-.compositor legend{padding:0;margin-bottom:14px}
-.opcoes{display:grid;gap:10px}
-.opcoes-2{grid-template-columns:1fr 1fr}
-@media (max-width:420px){.opcoes-2{grid-template-columns:1fr}}
-.opcao{position:relative;display:block;cursor:pointer}
-.opcao input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.opcao>span{display:block;height:100%;padding:15px 16px 15px 46px;border:1px solid var(--fio-forte);border-radius:14px;transition:border-color .2s,background-color .2s}
-.opcao>span::before{content:"";position:absolute;left:16px;top:18px;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--gelo-3);transition:border .2s}
-.opcao strong{display:block;font-weight:600}
-.opcao small{display:block;margin-top:2px;color:var(--tx3);font-size:.85rem}
-.opcao input:checked+span{border-color:var(--ciano);background:rgba(90,209,230,.08)}
-.opcao input:checked+span::before{border:5px solid var(--ciano)}
-.opcao input:focus-visible+span{outline:2px solid var(--ciano);outline-offset:2px}
-.previa{margin:6px 0 24px}
-.previa .rotulo-hud{margin-bottom:14px}
+.rc-montagem{min-height:440px}
+.rc-carregando{display:flex;gap:8px;justify-content:center;align-items:center;min-height:440px;border:1px solid var(--fio);border-radius:24px;background:var(--bg-2)}
+.rc-carregando span{width:8px;height:8px;border-radius:50%;background:var(--tx3);animation:carregando 1s var(--ease) infinite}
+.rc-carregando span:nth-child(2){animation-delay:.15s}.rc-carregando span:nth-child(3){animation-delay:.3s}
+@keyframes carregando{0%,60%,100%{opacity:.3}30%{opacity:1}}
+.rc-montagem-painel{min-height:100dvh}
+.rc-montagem-painel .rc-carregando{min-height:100dvh;border:0;border-radius:0;background:transparent}
+.agenda-alt{display:grid;gap:16px;margin-top:40px}
+@media (min-width:960px){.agenda-alt{grid-template-columns:repeat(3,1fr);gap:24px;align-items:start}}
+.agenda-alt-bloco{padding:24px;border:1px solid var(--fio);border-radius:22px;background:var(--bg-2)}
+.agenda-alt-bloco .rotulo-hud{margin-bottom:12px}
+.agenda-alt .acoes{margin-top:18px}
+.agenda-alt .acoes .btn{white-space:normal}
+.agenda-alt .urgente{margin-top:18px;font-size:.9rem}
+.pre-sec{padding-top:0}
 .bolha{padding:15px 18px;border-radius:18px 18px 4px 18px;background:rgba(90,209,230,.1);border:1px solid rgba(90,209,230,.3);color:var(--gelo);font-size:1.02rem;line-height:1.55}
-.compositor .btn-g{width:100%;white-space:normal;text-align:center;line-height:1.25;padding-block:12px}
-.lgpd{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:.84rem;line-height:1.55;color:var(--tx3)}
-.lgpd .ic{width:18px;height:18px;margin-top:2px;color:var(--ciano)}
-.agenda-lado{display:grid;gap:18px}
-.agenda-lado h2{margin-top:10px}
 .passos{list-style:none;display:grid;gap:14px}
 .passos li{display:flex;gap:14px;color:var(--tx2)}
 .passos .mono{font-size:.7rem;color:var(--ciano);padding-top:4px}
 .lista-ic li{display:flex;gap:12px;align-items:flex-start;color:var(--tx2);line-height:1.5}
 .lista-ic li+li{margin-top:12px}
 .lista-ic .ic{width:18px;height:18px;margin-top:3px;color:var(--acento)}
-@media (min-width:960px){.agenda-in{grid-template-columns:1.15fr .85fr;gap:72px}}
+.app{background:var(--creme);color:var(--tinta)}
+.app-rodape{padding:18px clamp(14px,3vw,28px) calc(26px + env(safe-area-inset-bottom));border-top:1px solid rgba(60,35,25,.13);font-size:.8rem;line-height:1.55;color:var(--tinta-3);background:var(--creme)}
+.app-rodape p+p{margin-top:4px}
+.app-rodape a{color:var(--vinho);font-weight:600}
+.rodape-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.link-wa{display:inline-flex;align-items:center;gap:.45em;color:var(--gelo-2);font-weight:500;text-decoration:underline;text-underline-offset:.22em}
+.link-wa .ic{width:1.1em;height:1.1em}
+.link-wa:hover{color:var(--gelo)}
+.nota-demo-destaque{margin:0 0 30px;padding:12px 16px;border:1px dashed rgba(60,35,25,.3);border-radius:12px;font-style:normal;color:var(--tinta-2)}
 
 /* texto legal */
 .texto-legal{padding-top:0}
