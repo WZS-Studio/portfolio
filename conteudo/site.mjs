@@ -10,7 +10,7 @@
 
 export const marca = {
   nome: "WZS Studio",
-  responsavel: "",                               // nome que assina o rodapé; vazio esconde
+  responsavel: "70.275.891 FELIPE NICOLINE BATISTA · CNPJ 70.275.891/0001-74", // nome empresarial do MEI, igual ao CCMEI (a verificação da Meta compara); vazio esconde
   cidade: "Atendimento em todo o Brasil",
   dominio: "https://wzsstudio.com.br",
   email: "wzs.studio11@gmail.com",
