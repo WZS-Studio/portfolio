@@ -84,7 +84,8 @@ function iniciar() {
   }
 
   if (gsap && ST && !reduz() && window.Lenis) {
-    lenis = new window.Lenis({ duration: 1.05, smoothWheel: true, wheelMultiplier: 1 });
+    // virtualScroll: dentro dos capítulos a roda anda de passo em passo (veja PARADAS, antes de capitulos())
+    lenis = new window.Lenis({ duration: 1.05, smoothWheel: true, wheelMultiplier: 1, virtualScroll: (d) => rodaParadas(d) });
     lenis.on("scroll", ST.update);
     let vel = 0;
     lenis.on("scroll", (l) => { vel = Math.max(-4, Math.min(4, (l.velocity || 0) * 0.14)); });
@@ -128,7 +129,9 @@ function ligarGlobais() {
       const alvo = $(href);
       if (alvo) {
         e.preventDefault();
-        if (lenis) lenis.scrollTo(alvo, { offset: -72 }); else alvo.scrollIntoView({ behavior: reduz() ? "auto" : "smooth" });
+        // um capítulo recebe a pessoa já no primeiro passo (antes ela chegava acima dele, com o palco ainda sem texto)
+        const r0 = primeiraParada(alvo);
+        if (lenis) lenis.scrollTo(r0 ?? alvo, r0 === null ? { offset: -72 } : {}); else alvo.scrollIntoView({ behavior: reduz() ? "auto" : "smooth" });
         history.replaceState(history.state, "", href);
       }
       return;
@@ -393,8 +396,144 @@ function cenas() {
 }
 
 // ---------------------------------------------------------------------------
+// PARADAS (07/12/2026). Cada passo de texto dos capítulos tem um ponto de parada. Dentro de um capítulo, um gesto de
+// rolagem (um dente da roda, uma passada no touchpad, uma arrastada no celular, seta ou espaço) desliza até o passo
+// seguinte e para ali, com o texto inteiro na tela; quem chega de fora para no primeiro passo. Antes a rolagem era livre:
+// cada passo ocupava de 250 a 380 px (dois ou três dentes da roda), rolando num ritmo normal cada texto ficava meio
+// segundo na tela, uma rajada atravessava dois passos e na recepção o texto nem chegava a aparecer (ele espera o notebook
+// atravessar, 0,7 s). Ele escreveu: "tem hora que scrollar pula as animações e nem tem como ler o texto".
+// A página não espera animação: o deslize leva 0,55 s, o passo fica parado mais um instante ("segura") e um gesto feito
+// nesse meio-tempo vira o passo seguinte (um só, para nada ser pulado). Fora dos capítulos a rolagem continua livre.
+let paradas = null;   // [{ cap, st, segura, passos: [{ de, ate, f }] }], montado por capitulos()
+const DESLIZE = 0.55;
+const P = { ini: 0, ate: 0, dir: 0, alvo: null, ult: 0, mag: 0, dirUlt: 0, fila: 0, filaT: 0 };
+const T = { toque: false, y0: 0, alvo: null, dir: 0, ociosa: 0, guarda: null };
+const suave = (t) => 1 - Math.pow(1 - t, 3);
+// paradas em pixels da página (o ScrollTrigger refaz start/end quando a tela muda de tamanho)
+const pontosParada = () => (paradas || []).map((c) => {
+  const L = c.st.end - c.st.start;
+  return { cap: c.cap, ini: c.st.start, fim: c.st.end, segura: c.segura, r: c.passos.map((s) => Math.round(c.st.start + L * s.f)) };
+});
+// a próxima parada a partir de y no sentido dir. Dentro de um capítulo é o passo seguinte dele; fora dele (ou saindo
+// dele), só a entrada de um capítulo que a rolagem livre atravessaria até "ate"
+function proxParada(y, dir, ate) {
+  const cs = pontosParada();
+  for (const c of cs) {
+    if (y < c.ini - 2 || y > c.fim + 2) continue;
+    const r = dir > 0 ? c.r.find((v) => v > y + 2) : [...c.r].reverse().find((v) => v < y - 2);
+    if (r !== undefined) return { r, c };
+  }
+  for (const c of cs) {
+    const r = dir > 0 ? c.r[0] : c.r[c.r.length - 1];
+    if (dir > 0 ? r > y + 2 && r <= ate : r < y - 2 && r >= ate) return { r, c };
+  }
+  return null;
+}
+const paradasLigadas = () => !!paradas && !!lenis && !lenis.isStopped && !navegando && !html.classList.contains("caps-estaticos");
+function pararEm({ r, c }, dir) {
+  const agora = performance.now();
+  clearTimeout(P.filaT); P.fila = 0;
+  P.alvo = r; P.dir = dir; P.ini = agora; P.ate = agora + (DESLIZE + c.segura) * 1000;
+  lenis.scrollTo(r, { duration: DESLIZE, easing: suave, force: true });
+}
+// um gesto feito enquanto o passo está parado: o passo seguinte vem quando a parada acabar
+function enfileirar(dir, delta) {
+  if (P.fila || !proxParada(P.alvo, dir, P.alvo + delta)) return;
+  P.fila = dir;
+  P.filaT = setTimeout(() => {
+    P.fila = 0;
+    if (!paradasLigadas()) return;
+    const v = proxParada(lenis.targetScroll, dir, lenis.targetScroll + delta);
+    if (v) pararEm(v, dir);
+  }, Math.max(0, P.ate - performance.now()));
+}
+function primeiraParada(el) {
+  const c = paradasLigadas() && pontosParada().find((x) => x.cap === el);
+  return c ? c.r[0] : null;
+}
+// roda do mouse e touchpad: o Lenis chama antes de rolar (false = ele ignora o evento)
+function rodaParadas({ deltaY, event }) {
+  if (!event || !event.type.includes("wheel") || !deltaY || event.ctrlKey || !paradasLigadas()) return true;
+  if (event.target?.closest?.("[data-lenis-prevent]")) return true;
+  const agora = performance.now(), dir = Math.sign(deltaY), mag = Math.abs(deltaY);
+  // gesto novo: pausa na roda, dente de mouse (delta grande), passada mais forte no touchpad ou troca de sentido
+  const pausa = agora - P.ult;
+  const novo = pausa > 140 || mag >= 50 || mag > P.mag * 1.6 + 4 || dir !== P.dirUlt;
+  P.ult = agora; P.mag = mag; P.dirUlt = dir;
+  const segura = () => { event.preventDefault(); return false; };
+  if (agora < P.ate) {
+    // voltar atrás vale na hora (passado 0,2 s, para um tremido não desfazer o passo)
+    if (dir !== P.dir && agora - P.ini > 200) {
+      const v = proxParada(lenis.animatedScroll, dir, lenis.animatedScroll + deltaY);
+      if (v) { pararEm(v, dir); return segura(); }
+      clearTimeout(P.filaT); P.fila = 0; P.ate = 0; P.alvo = null;
+      return true;
+    }
+    // mesmo sentido: um gesto novo, depois da rajada que começou o deslize (dentes a menos de 0,11 s um do outro),
+    // vira o passo seguinte (um só)
+    if (novo && (pausa > 110 || agora - P.ini > 450)) enfileirar(dir, deltaY);
+    return segura();
+  }
+  // o embalo do touchpad depois de uma parada não conta como gesto novo (ele vem sem pausa e perdendo força)
+  if (P.alvo !== null && !novo) return segura();
+  const v = proxParada(lenis.targetScroll, dir, lenis.targetScroll + deltaY);
+  if (!v) { P.alvo = null; return true; }
+  pararEm(v, dir);
+  return segura();
+}
+// setas, Page Up/Down e espaço: um toque, um passo
+function teclaParadas(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !paradasLigadas()) return;
+  const k = e.key;
+  const dir = k === "ArrowDown" || k === "PageDown" || (k === " " && !e.shiftKey) ? 1 : k === "ArrowUp" || k === "PageUp" || (k === " " && e.shiftKey) ? -1 : 0;
+  if (!dir) return;
+  const el = e.target;
+  // o espaço aperta botões; num link ele rola a página, então segue aqui
+  if (el?.closest?.("input, textarea, select, [contenteditable], dialog, [data-lenis-prevent]") || (k === " " && el?.closest?.("button, summary, [role=button]"))) return;
+  const salto = dir * (k.startsWith("Arrow") ? 40 : innerHeight * 0.9);
+  if (performance.now() < P.ate && dir === P.dir) { e.preventDefault(); if (!e.repeat) enfileirar(dir, salto); return; }
+  const y = lenis.targetScroll, v = proxParada(y, dir, y + salto);
+  if (!v) return;
+  e.preventDefault(); pararEm(v, dir);
+}
+// celular: a rolagem é a do sistema, com embalo. Uma arrastada dentro de um capítulo vale um passo: se o embalo
+// passaria do passo seguinte, ele é freado ali; se acaba antes, a página completa o caminho
+function toqueParadas(e) {
+  if (e.type === "touchstart") { T.toque = true; T.y0 = scrollY; T.alvo = null; clearTimeout(P.filaT); P.ate = 0; return; }
+  T.toque = false;
+  if (!paradasLigadas()) return;
+  const d = scrollY - T.y0;
+  if (Math.abs(d) < 6) return;   // um toque, não uma rolagem
+  T.dir = Math.sign(d);
+  T.alvo = proxParada(T.y0, T.dir, T.dir * Infinity);
+  rolouParadas();   // o dedo já pode ter passado do passo; sem embalo, nenhum outro evento de rolagem vem depois
+}
+function frearToque() {
+  const v = T.alvo; T.alvo = null; clearTimeout(T.ociosa);
+  // sem rolagem por um quadro: o embalo do sistema para na hora; depois a página desliza até o passo. Se o embalo
+  // ainda empurrar a página (o Lenis não anima quando já acha que está no lugar), a guarda a traz de volta
+  T.guarda = { v, ate: performance.now() + 900 };
+  html.style.overflow = "hidden";
+  requestAnimationFrame(() => { html.style.overflow = ""; if (paradasLigadas()) pararEm(v, T.dir); });
+}
+function rolouParadas() {
+  if (T.guarda) {
+    if (T.toque || performance.now() > T.guarda.ate || !paradasLigadas()) T.guarda = null;
+    else if (lenis.isScrolling !== "smooth" && Math.abs(scrollY - T.guarda.v.r) > 3) { pararEm(T.guarda.v, T.dir); return; }
+  }
+  if (T.toque || !T.alvo) return;
+  if (T.dir > 0 ? scrollY >= T.alvo.r : scrollY <= T.alvo.r) { frearToque(); return; }
+  clearTimeout(T.ociosa);
+  T.ociosa = setTimeout(() => {
+    const v = T.alvo;
+    if (T.toque || !v || !paradasLigadas()) return;
+    T.alvo = null;
+    if (scrollY >= v.c.ini && scrollY <= v.c.fim && Math.abs(scrollY - T.y0) >= 24) pararEm(v, T.dir);
+  }, 140);
+}
+
 // CAPÍTULOS: cada .cap fica preso na tela; o progresso da rolagem dentro dele troca os passos
-// de texto e conduz o mundo 3D (celular, notebook, camadas). Rolagem natural, sem sequestro.
+// de texto e conduz o mundo 3D (celular, notebook, camadas). Dentro deles a rolagem anda de passo em passo (PARADAS).
 function capitulos() {
   const caps = $$(".cap");
   html.classList.remove("caps-estaticos");
@@ -409,6 +548,7 @@ function capitulos() {
   const faixa = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
   const glide = (x) => x * x * x * (x * (x * 6 - 15) + 10);
   let ativo = null;
+  const lista = [];   // paradas de cada capítulo (veja PARADAS)
 
   caps.forEach((cap) => {
     const nome = cap.dataset.cap;
@@ -511,6 +651,11 @@ function capitulos() {
       },
     });
     limpar.push(() => { st.kill(); if (virada !== null) { clearTimeout(viraT); html.classList.remove("is-noite", "is-virando"); cap.classList.remove("is-luz"); mundo?.setNoite(0); } });
+    // a parada de cada passo fica em 60% da faixa dele: o que acende no começo do passo já acendeu, e sobra folga até a
+    // troca seguinte (no celular uma arrastada comprida passa da parada antes de voltar para ela).
+    // "segura": quanto o passo fica parado depois do deslize; na recepção é mais, porque o texto espera o notebook atravessar
+    lista.push({ cap, st, segura: nome === "s-recepcao" ? 0.9 : 0.3,
+      passos: passos.map((el) => { const de = +el.dataset.de, ate = Math.min(1, +el.dataset.ate); return { de, ate, f: de + (ate - de) * 0.6 }; }) });
     // a maleta não aparece nem some de repente: sobe junto com a página antes de o capítulo prender (progresso de −1 a 0)
     // e vai embora com ela depois que ele solta (de 1 a 2)
     if (nome === "s-maleta") {
@@ -526,6 +671,16 @@ function capitulos() {
     }
   });
   limpar.push(() => { mundo?.setCap(null); mundo?.setMergulho(0); });
+  paradas = lista.filter((c) => c.passos.length);
+  addEventListener("keydown", teclaParadas);
+  for (const ev of ["touchstart", "touchend", "touchcancel"]) addEventListener(ev, toqueParadas, { passive: true });
+  addEventListener("scroll", rolouParadas, { passive: true });
+  limpar.push(() => {
+    paradas = null; clearTimeout(P.filaT); clearTimeout(T.ociosa); P.ate = 0; P.alvo = null; P.fila = 0; T.alvo = null; T.guarda = null;
+    removeEventListener("keydown", teclaParadas);
+    for (const ev of ["touchstart", "touchend", "touchcancel"]) removeEventListener(ev, toqueParadas, { passive: true });
+    removeEventListener("scroll", rolouParadas, { passive: true });
+  });
 }
 
 // carrossel 3D: a rolagem passa os cartões; o do centro cresce e (no computador) toca sem som

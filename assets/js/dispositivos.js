@@ -1239,7 +1239,9 @@ varying float vNota;`)
       // caminho e acende com o conteúdo novo, o vídeo já do começo e a câmera de volta à tela inteira
       const D = 0.85, tr = clamp((t - rec.t0) / D), ev = glide(tr), arco = Math.sin(tr * Math.PI), meio = tr >= 0.45;
       const luz = 1 - 0.8 * arco, pulso = arco;
-      textoRec_(retrato || reduce || tr >= 0.8 ? i : -1); // com 0,8 da troca o aparelho já percorreu 94% do caminho
+      // com 0,65 da troca o aparelho já percorreu 77% do caminho, e o texto ainda leva 0,45 s para acender (era 0,8:
+      // rolando sem parar, o texto da recepção ficava só 0,37 s na tela)
+      textoRec_(retrato || reduce || tr >= 0.65 ? i : -1);
       const noCel = retrato || !!item.celular, lado = noCel ? "cel" : "nb", tela = item[lado];
       if (meio && !rec.trocou) { rec.trocou = true; rec.inicio = t; rec.cam.nb = camRec(); rec.cam.cel = camRec(); rec.corte = { nb: null, cel: null }; }
       const cam = rec.cam[lado];
