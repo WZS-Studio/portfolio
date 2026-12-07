@@ -661,10 +661,10 @@ html[data-universo="criativos"] .planos .sec__in { --lado: clamp(150px, 26vw - 1
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 12 12%27%3E%3Cpath d=%27M2 6.4l2.6 2.6L10 3.4%27 fill=%27none%27 stroke=%27%23000%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 12 12%27%3E%3Cpath d=%27M2 6.4l2.6 2.6L10 3.4%27 fill=%27none%27 stroke=%27%23000%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center / contain no-repeat; }
 .mal__lista .acc { color: var(--tinta); font-weight: 600; }
-/* o valor de mercado da peça: a etiqueta diz de onde vem o número */
+/* o valor de mercado da peça: a etiqueta diz de onde vem o número. A cor do mercado é fria, ardósia (veja "a maleta em dois atos") */
 .mal__preco { display: inline-grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 10px; row-gap: 3px; margin-top: 22px; padding: 12px 18px 13px; border-radius: 4px 12px 12px 4px;
-  background: #fffdf7; box-shadow: inset 3px 0 0 var(--ouro), inset 0 0 0 1px var(--ouro-claro), var(--sombra); }
-.mal__rot { grid-column: 1 / -1; font: 600 10.5px/1.2 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ouro-escuro); }
+  background: #fbfbfc; box-shadow: inset 3px 0 0 var(--mercado), inset 0 0 0 1px rgba(15, 23, 36, .14), var(--sombra); }
+.mal__rot { grid-column: 1 / -1; font: 600 10.5px/1.2 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--mercado); }
 .mal__preco b { font: 600 clamp(26px, 2.3vw, 36px)/1 var(--serifa); color: var(--tinta); font-variant-numeric: lining-nums; white-space: nowrap; }
 .mal__preco b small { font: 500 14px/1 var(--sans); color: var(--suave); }
 .mal__preco i { font-style: normal; font-size: 14px; color: var(--texto); }
@@ -675,10 +675,10 @@ html[data-universo="criativos"] .planos .sec__in { --lado: clamp(150px, 26vw - 1
 .mal__conta b { font: 600 clamp(18px, 1.5vw, 23px)/1 var(--serifa); color: var(--tinta); font-variant-numeric: lining-nums; white-space: nowrap; text-align: right; }
 .mal__conta i { font-style: normal; font-size: 13px; color: var(--suave); white-space: nowrap; }
 .mal__total { display: grid; gap: 4px; max-width: 520px; margin-top: 16px; padding: 14px 18px; border-radius: 12px; background: var(--tinta); color: #fff; }
-.mal__total .mal__rot { color: var(--ouro-claro); }
+.mal__total .mal__rot { color: #c5cede; }
 .mal__total b { font: 600 clamp(24px, 2.2vw, 34px)/1.1 var(--serifa); font-variant-numeric: lining-nums; }
 .mal__total em { font-style: normal; opacity: .55; padding: 0 3px; }
-.mal__total small { font-size: 13.5px; color: var(--ouro-claro); }
+.mal__total small { font-size: 13.5px; color: #c5cede; }
 .cap--maleta .passo__fonte { max-width: 520px; }
 @media (max-height: 760px) and (min-width: 761px) {
   .cap--maleta .cap__texto { top: 116px; bottom: 18px; }
@@ -729,6 +729,71 @@ html[data-universo="criativos"] .planos .sec__in { --lado: clamp(150px, 26vw - 1
 .caps-estaticos .cap--maleta .passo::before { content: none; }
 .caps-estaticos .cap--maleta .passo__titulo { font-size: clamp(30px, 3vw, 44px); }
 .caps-estaticos .cap--maleta .passo--abre .passo__titulo, .caps-estaticos .cap--maleta .passo--fecho .passo__titulo { font-size: clamp(36px, 4.6vw, 72px); }
+
+/* ---------- a maleta em dois atos (06/12/2026): liam os valores de mercado como se fossem o preço da WZS ----------
+   NOITE (.passo--noite, html.is-noite): os valores do mercado. O fundo escuro vem do mundo 3D (mundo.js, uNoite), cobre a tela
+   toda e só existe neste capítulo; aqui o texto clareia. A cor do mercado é FRIA: ardósia no claro, prata no escuro (rótulo,
+   cartão do valor, total, etiquetas 3D). Na 1ª versão era vinho e rosa; o Felipe achou que "as cores não bateram" e pediu "a cor
+   que combina" (06/12/2026): ficaram só as cores da marca. OURO fica para a WZS e nunca vai num valor de mercado. LUZ (.passo--luz, .is-luz): a maleta abre, o fundo
+   volta a ser papel e não há número na tela. Sem 3D (caps-estaticos) não há noite: tudo claro, com a ardósia marcando o mercado. */
+:root { --mercado: #3b4a63; --mercado-vivo: #8f9db3; --mercado-claro: #bcc6d6; }
+/* o rótulo do capítulo: "Quanto custa no mercado" e o aviso fixo; depois da virada, "Na WZS Studio" */
+.mal__rotulo { flex-wrap: wrap; row-gap: 8px; max-width: calc(100vw - 2 * var(--g)); }
+.mal__rotulo::before { transition: background .4s var(--ease); }
+.mal__rotulo b { transition: color .4s var(--ease); }
+.mal__rotulo .mal__rotulo-noite { color: var(--mercado); }
+.cap--maleta:not(.is-luz) .mal__rotulo::before { background: var(--mercado-vivo); }
+.mal__rotulo-luz { display: none; }
+.cap--maleta.is-luz .mal__rotulo-noite, .cap--maleta.is-luz .mal__aviso { display: none; }
+.cap--maleta.is-luz .mal__rotulo-luz { display: inline; }
+.mal__aviso { padding: 6px 12px; border-radius: 999px; font: 600 10.5px/1.2 var(--sans); letter-spacing: .12em; white-space: nowrap; color: #fff;
+  background: var(--tinta); box-shadow: inset 0 0 0 1px rgba(232, 217, 176, .35); transition: color .4s var(--ease), background .4s var(--ease), box-shadow .4s var(--ease); }
+html.is-noite .mal__rotulo .mal__rotulo-noite { color: var(--mercado-claro); }
+html.is-noite .mal__aviso { color: #0f1724; background: #cfad5c; box-shadow: none; }   /* o aviso é a voz da WZS: ouro cheio, o ponto mais claro do alto da tela */
+/* NOITE: o texto clareia (as variáveis valem só dentro do passo) */
+html:not(.caps-estaticos) .cap--maleta .passo--noite { --tinta: #f7f2e8; --texto: #d3d7e0; --suave: #a3a9b8; --ouro: #c9a655; --ouro-escuro: #dcc282;
+  --linha: rgba(255, 255, 255, .13); --linha-2: rgba(255, 255, 255, .26); color: var(--tinta); }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .passo__texto .acc { background-image: linear-gradient(100deg, rgba(201, 166, 85, .12), rgba(201, 166, 85, .44) 5%, rgba(190, 152, 70, .34) 72%, rgba(201, 166, 85, .48) 96%, rgba(201, 166, 85, .12)); }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .mal__lista li::before { background: rgba(255, 255, 255, .14); }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .mal__lista li::after { background: #f7f2e8; }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .mal__preco { background: rgba(255, 255, 255, .055); box-shadow: inset 3px 0 0 var(--mercado-vivo), inset 0 0 0 1px rgba(188, 198, 214, .22); }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .mal__preco .mal__rot { color: var(--mercado-claro); }
+html:not(.caps-estaticos) .cap--maleta .passo--noite .mal__total { background: rgba(255, 255, 255, .075); box-shadow: inset 0 0 0 1px rgba(188, 198, 214, .36); }
+/* o topo durante a noite (e enquanto a luz ainda está chegando): sem a faixa branca atrás, letras claras */
+.topo__marca .marca-letras { transition: color .5s var(--ease); }
+html.is-noite .topo.is-rolado::before, html.is-virando .topo.is-rolado::before { opacity: 0; }
+html.is-noite .topo__marca .marca-letras, html.is-virando .topo__marca .marca-letras { color: var(--ouro-claro); }
+html.is-noite .topo__zap { box-shadow: inset 0 0 0 1px rgba(232, 217, 176, .5), 0 12px 26px -14px rgba(0, 0, 0, .6); }
+/* LUZ: a frase da WZS e o orçamento */
+.mal__chapeu { margin-bottom: 14px; font: 600 11.5px/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ouro-escuro); }
+.cap--maleta .passo--luz .passo__titulo { font-size: clamp(36px, 4vw, 68px); }
+.cap--maleta .passo--luz .passo__texto { max-width: 34ch; }
+.cap--maleta .passo--luz .passo__acoes { margin-top: 24px; }
+/* na virada a frase espera a luz chegar ao lado do texto (is-virando dura só a passagem da noite para a luz;
+   voltando de baixo, com a tela já clara, ela entra na hora) */
+html.is-virando .cap--maleta .passo--luz.is-on { transition: opacity .6s var(--ease) .95s, transform .8s var(--ease-out) .9s, visibility 0s; }
+@media (max-height: 760px) and (min-width: 761px) {
+  .cap--maleta .passo--luz .passo__titulo { font-size: clamp(32px, 3.6vw, 56px); }
+  .mal__chapeu { margin-bottom: 10px; }
+  .cap--maleta .passo--luz .passo__acoes { margin-top: 18px; }
+}
+@media (max-height: 620px) and (min-width: 761px) {
+  .cap--maleta .passo--luz .passo__titulo { font-size: clamp(30px, 3.2vw, 48px); }
+  .cap--maleta .passo--luz .passo__acoes { margin-top: 14px; }
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1024px) {
+  html:not(.caps-estaticos) .cap--maleta .passo--noite::before { background: linear-gradient(to bottom, rgba(6, 8, 14, 0), rgba(6, 8, 14, .88) 40px); }
+  .mal__rotulo { row-gap: 6px; }
+  .mal__aviso { padding: 5px 10px; font-size: 10px; letter-spacing: .1em; }
+  .cap--maleta .passo--luz .passo__titulo { font-size: clamp(28px, 7.8vw, 40px); }
+  .mal__chapeu { margin-bottom: 8px; font-size: 10.5px; }
+  .cap--maleta .passo--luz .passo__acoes { margin-top: 14px; }
+}
+/* celular baixo (até 700 px de altura): o rótulo em duas linhas tomava o lugar das etiquetas da conta; fica só o aviso */
+@media (max-width: 760px) and (max-height: 700px) {
+  html:not(.caps-estaticos) .cap--maleta:not(.is-luz) .mal__rotulo-noite, html:not(.caps-estaticos) .cap--maleta:not(.is-luz) .mal__rotulo::before { display: none; }
+}
+.caps-estaticos .cap--maleta .passo--luz { padding-top: 12px; }
 
 /* depois da maleta: a frase, o botão do WhatsApp e os caminhos menores */
 .maleta__fim { display: grid; justify-items: center; gap: 28px; text-align: center; }

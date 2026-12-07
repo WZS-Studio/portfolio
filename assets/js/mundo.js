@@ -45,6 +45,7 @@ const FUNDO_FRAG = /* glsl */ `
   uniform vec2 uRes, uFoco; uniform float uTime, uMix, uPortal, uPortrait, uDim, uSplitK, uLuz, uOnda, uVelT;
   uniform vec3 uPapel, uCreme, uOuro, uOuroClaro, uTinta;
   uniform float uTroca, uLado, uBaixo, uPadA, uPadB, uTomA, uTomB, uRaio, uForma, uSombra;
+  uniform float uNoite, uDia, uBrilho; uniform vec2 uNoiteFoco;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -202,7 +203,45 @@ const FUNDO_FRAG = /* glsl */ `
     // véu de leitura preso à tela: papel limpo atrás do texto (esquerda no computador, pé da tela no celular)
     col = mix(col, uPapel, uLado * 0.82 * smoothstep(0.72, 0.05, uv.x));
     col = mix(col, uPapel, uBaixo * 0.9 * smoothstep(0.6, 0.05, uv.y));
-    col += (hash(uv * uRes + fract(t) * 37.0) - 0.5) * 0.012;
+    // Capítulo da maleta (Sites). Noite: enquanto os valores de mercado estão na tela o papel apaga. É a tinta do site levada
+    // quase ao preto, sem o desenho de pontos: névoa lenta, um foco de luz fria que desce sobre a maleta (como num palco
+    // apagado) e poeira dourada dentro do foco. Sem vinho nem roxo: o Felipe achou que "as cores não bateram" (06/12/2026).
+    // Quando a maleta abre, a luz volta em círculo a partir dela (uDia) e fica no papel um clarão com raios dourados (uBrilho).
+    // É o único ponto do site em que a cor do fundo muda, a pedido.
+    float kNoite = 0.0;
+    if (uNoite > 0.001 || uBrilho > 0.001) {
+      vec2 qm = p - (uNoiteFoco - 0.5) * vec2(ar, 1.0);
+      float rm = length(qm), RD = max(0.0, uDia - 0.16) / 0.84 * 3.0;
+      float kN = uNoite * (1.0 - (RD > 0.0 ? smoothstep(RD + 0.3, RD - 0.06, rm) : 0.0));
+      // as cores da noite estão escritas em sRGB (como aparecem na tela); o pow as leva para o espaço linear do resto da conta
+      kNoite = kN;
+      vec3 nt = mix(vec3(0.032, 0.037, 0.055), vec3(0.005, 0.006, 0.011), smoothstep(0.12, 1.1, length(p * vec2(0.74, 1.0))));
+      // névoa: duas camadas que andam devagar em sentidos diferentes
+      float nev = fbm(p * vec2(1.5, 2.4) + vec2(t * 0.021, -t * 0.012)) * 0.62 + fbm(p * vec2(3.2, 4.6) - vec2(t * 0.026, t * 0.009) + 11.0) * 0.38;
+      nt += vec3(0.044, 0.051, 0.07) * (nev - 0.36) * (0.55 + 0.6 * smoothstep(0.5, -0.5, p.y));
+      // o foco: um cone de luz fria que abre de cima para baixo e pousa na maleta; a névoa aparece dentro dele
+      vec3 fria = vec3(0.56, 0.63, 0.76);
+      float larg = 0.07 + (0.78 - p.y) * 0.4;
+      float cone = exp(-pow(qm.x / larg, 2.0)) * smoothstep(-0.8, -0.22, qm.y) * (0.72 + 0.28 * smoothstep(0.9, -0.2, qm.y));
+      nt += fria * cone * (0.1 + 0.3 * nev);
+      nt += fria * exp(-(qm.x * qm.x * 2.0 + pow(qm.y + 0.34, 2.0) * 24.0)) * 0.1;      // a luz que pousa no chão, debaixo da maleta
+      // poeira dourada subindo dentro do foco: poucos pontos, piscando devagar
+      vec2 gp = p * 34.0 + vec2(0.0, -t * 0.22), ig = floor(gp), rg = hash2(ig);
+      float pt = smoothstep(0.1, 0.0, length(fract(gp) - 0.15 - rg * 0.7)) * step(0.84, hash(ig + 3.7)) * pow(max(0.0, sin(t * (0.5 + rg.x) + rg.y * 40.0)), 5.0);
+      nt += vec3(0.9, 0.76, 0.46) * pt * cone * 0.55;
+      nt = pow(max(nt, 0.0), vec3(2.2));
+      col = mix(col, nt, kN);
+      float ang = atan(qm.y, qm.x);
+      float raio = pow(max(0.0, sin(ang * 7.0 + t * 0.22)), 5.0) * 0.5 + pow(max(0.0, sin(ang * 13.0 - t * 0.16 + 1.3)), 8.0) * 0.3;
+      float sobeL = smoothstep(-0.34, 0.14, qm.y);
+      float lz = uBrilho * (exp(-rm * rm * 2.6) * 0.8 + raio * exp(-rm * 1.5) * 0.5 * sobeL);
+      col = mix(col, vec3(1.0, 0.95, 0.82), clamp(lz, 0.0, 1.0) * kN);                                                  // no escuro: luz de verdade
+      float dia = uBrilho * (1.0 - kN);
+      col = mix(col, mix(uOuroClaro, uOuro, 0.2), dia * (exp(-rm * rm * 1.5) * 0.56 + exp(-rm * 0.9) * 0.12));          // no papel: um clarão largo, nos dourados da marca
+      col = mix(col, vec3(1.0, 0.985, 0.94), dia * raio * exp(-rm * 1.05) * 1.25 * sobeL * smoothstep(0.02, 0.3, rm));   // e os raios, mais claros, dentro dele
+      if (RD > 0.0 && uDia < 1.0) col = mix(col, uOuro, exp(-pow((rm - RD) / 0.016, 2.0)) * 0.55 * (1.0 - uDia) * uNoite);   // a frente da luz
+    }
+    col += (hash(uv * uRes + fract(t) * 37.0) - 0.5) * 0.012 * (1.0 - 0.9 * kNoite);   // no escuro o grão fica quase nulo: lá ele virava uma trama visível
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -310,9 +349,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  {
-    const sol = new THREE.DirectionalLight("#ffffff", 1.6); sol.position.set(-3, 4, 5); scene.add(sol);
-  }
+  const sol = new THREE.DirectionalLight("#ffffff", 1.6); sol.position.set(-3, 4, 5); scene.add(sol);
   // luz de estúdio (só os materiais físicos do celular, notebook e xícara usam; os shaders da logo e do fundo não):
   // é gerada depois do primeiro quadro, junto com os aparelhos (veja o fim de criarMundo)
   const ambiente = () => {
@@ -335,6 +372,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     uOuro: { value: C(CORES.ouro) }, uOuroClaro: { value: C(CORES.ouroClaro) },
     uLuz: { value: 0 }, uOnda: { value: 0 }, uVelT: { value: 0 }, uRaio: { value: 0.2 }, uForma: { value: 0 }, uSombra: { value: 0 },
     uTroca: { value: 0 }, uLado: { value: 0 }, uBaixo: { value: 0 }, uPadA: { value: 0 }, uPadB: { value: 0 }, uTomA: { value: 0 }, uTomB: { value: 0 },
+    uNoite: { value: 0 }, uDia: { value: 0 }, uBrilho: { value: 0 }, uNoiteFoco: { value: new THREE.Vector2(0.7, 0.48) },
   };
   // desenho do fundo por capítulo, sempre em traço de ouro:
   // 0 riscos · 1 grade · 2 feed · 3 estilhaços · 4 trilhas · 5 corações · 6 pontos · 7 barras · 8 radar
@@ -422,6 +460,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
 
   // ---------- estado ----------
   const st = { onda: 0, vel: 0, velT: 0, troca: 0, tomChave: "", lado: 0, baixo: 0,
+    noiteAlvo: 0, noiteModo: "apaga", noite: 0, dia: 0, malAbre: 1,   // capítulo da maleta: o fundo apaga (noite) e a luz volta a partir dela (dia)
     universo: "portal",              // portal | sites | criativos
     lean: 0, mix: 0,                 // lean = alvo no portal; mix = valor suavizado
     cena: "portal", dim: 0,
@@ -607,7 +646,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     st.baixo = damp(st.baixo, jornada && retr && ["hero", "fundo", "texto", "caso", "painel", "globo"].includes(st.cena) ? 1 : 0, 2.4, dt);
     fundoU.uLado.value = st.lado; fundoU.uBaixo.value = st.baixo;
     st.velT = (st.velT || 0) + dt * Math.abs(st.vel || 0) * 0.6;
-    const fala = Math.sin(Math.min(1, st.pulso) * Math.PI * 0.5);
+    const fala = Math.sin(Math.min(1, st.pulso) * Math.PI * 0.5) * (1 - (st.noiteV || 0));   // de noite (maleta) a logo não fala: no escuro o pulso vira um disco cinza
     logoPos.position.copy(st.lp);
     logoPos.scale.setScalar(st.ls * (1 + md * 0.4) * (1 + fala * 0.07));
 
@@ -658,7 +697,25 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     fundoU.uFoco.value.set(tmpV.x * 0.5 + 0.5, tmpV.y * 0.5 + 0.5);
 
     alvoCartoes(dt, t);
-    disp.atualizar(dt, t, st.cap, st.capP, st.universo !== "portal");
+    // noite do capítulo da maleta: apaga por igual; volta em círculo a partir da maleta (modo "luz") ou por igual ("apaga")
+    if (st.noiteAlvo) { st.noite = damp(st.noite, 1, reduce ? 30 : 4.4, dt); st.dia = st.dia > 0.004 ? damp(st.dia, 0, 9, dt) : 0; }
+    else if (st.noite > 0.004) {
+      if (st.noiteModo === "luz" && !reduce) { if (st.malAbre > 0.1 || st.dia > 0) st.dia = Math.min(1, st.dia + dt / 1.45);   // a luz só volta quando a tampa começa a abrir
+        if (st.dia >= 1) { st.noite = 0; st.dia = 0; } }
+      else { st.noite = damp(st.noite, 0, reduce ? 30 : 4.4, dt); st.dia = 0; }
+    } else { st.noite = 0; st.dia = 0; }
+    const noiteVista = st.noite * (1 - smoother(Math.min(1, st.dia / 0.75)));   // quanto do escuro ainda está na tela
+    st.noiteV = noiteVista;
+    sol.intensity = 1.6 * (1 - 0.62 * noiteVista); sol.color.setRGB(1 - 0.32 * noiteVista, 1 - 0.2 * noiteVista, 1);   // de noite, uma luz fria e fraca
+    disp.atualizar(dt, t, st.cap, st.capP, st.universo !== "portal", noiteVista);
+    // a luz que sai da maleta pinta o papel em volta dela e acende a luz pontual (a da logo, que neste capítulo está fora de cena)
+    const lm = disp.luzMaleta();
+    fundoU.uNoite.value = st.noite; fundoU.uDia.value = st.dia; fundoU.uBrilho.value = lm ? lm.luz : 0;
+    st.malAbre = lm ? lm.abre : 1;   // sem maleta na tela (ainda carregando, ou já passou), a luz volta pelo tempo
+    if (lm) { tmpV.copy(lm.pos).project(camera); fundoU.uNoiteFoco.value.set(tmpV.x * 0.5 + 0.5, tmpV.y * 0.5 + 0.5); }
+    else if (st.noite > 0) fundoU.uNoiteFoco.value.set(retrato ? 0.5 : 0.71, retrato ? 0.7 : 0.48);
+    if (lm && lm.luz > 0.01) { luzP.position.copy(logoPos.worldToLocal(tmpV.copy(lm.pos))); luzP.intensity = Math.max(luzP.intensity, lm.luz * 8); st.luzFora = true; }
+    else if (st.luzFora) { luzP.position.set(0, 0, 0.8); st.luzFora = false; }
     // seções de leitura (fundo escurecido, sem travessia): meia taxa de quadros poupa bateria
     pular = !pular;
     if (st.dim > 0.7 && st.mergulho === 0 && st.chegada === 0 && pular) return;
@@ -711,6 +768,8 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     setVel(v) { st.vel = v; },
     // capítulo da história (celular/notebook) e o progresso dele na rolagem
     setCap(nome, p = 0) { st.cap = nome; st.capP = p; if (!nome) disp.pararVideos(); },
+    // capítulo da maleta: apaga o fundo (alvo 1) ou devolve a luz; modo "luz" = em círculo, a partir da maleta que abre
+    setNoite(alvo, modo = "apaga") { st.noiteAlvo = alvo ? 1 : 0; st.noiteModo = modo; },
     // mergulho controlado pela rolagem (a logo expande e a câmera entra nela)
     setMergulho(p) { st.mergulho = Math.max(0, Math.min(1, p)); },
     // Mergulho: a câmera entra na logo. Resolve quando a tela já está coberta pela luz.

@@ -40,11 +40,12 @@ export function criarJornadas(h) {
       // os passos trocam de lado com o notebook: nos ímpares o texto fica à direita (só no computador)
       i % 2 ? "passo--dir" : "")).join(""); };
 
-  const capitulo = ({ id, cap, altura, cena, alt, rotulo, rotuloId, conteudo, extra = "", cls = "", centro = false }) => `
-<section class="cap${cls ? " " + cls : ""}" id="${id}" data-cap="${cap}" data-cena="${cena}" style="--altura:${altura}"${rotuloId ? ` aria-labelledby="${rotuloId}"` : ""}>
+  // dados: atributos a mais na seção; rotuloHtml: o rótulo já montado (a maleta troca de rótulo no meio do capítulo)
+  const capitulo = ({ id, cap, altura, cena, alt, rotulo, rotuloHtml = "", rotuloId, conteudo, extra = "", cls = "", centro = false, dados = "" }) => `
+<section class="cap${cls ? " " + cls : ""}" id="${id}" data-cap="${cap}" data-cena="${cena}"${dados ? " " + dados : ""} style="--altura:${altura}"${rotuloId ? ` aria-labelledby="${rotuloId}"` : ""}>
   <div class="cap__palco">
     ${alt ? `<figure class="cap__alt" aria-hidden="true">${img(alt, "")}</figure>` : ""}
-    ${rotulo ? `<p class="cap__rotulo rotulo"><b>${esc(rotulo)}</b></p>` : ""}
+    ${rotuloHtml || (rotulo ? `<p class="cap__rotulo rotulo"><b>${esc(rotulo)}</b></p>` : "")}
     <div class="cap__texto${centro ? " cap__texto--centro" : ""}">${conteudo}</div>
     ${extra}
   </div>
@@ -196,24 +197,30 @@ export function criarJornadas(h) {
 </section>`;
 
   // ---------- a maleta (Sites): capítulo com a maleta de couro em 3D (assets/js/maleta.js) ----------
-  // Passos: a abertura, uma peça por vez (benefícios e o valor de mercado dela contratada à parte), a conta e o fecho.
-  // As faixas são as mesmas de FAIXAS em assets/js/maleta.js (0,08 · 0,74 · 0,90): mude nos dois lugares.
+  // Dois atos (veja conteudo/site.mjs, sites.maleta). Noite, o mercado (passo--noite): a abertura, uma peça por vez
+  // (benefícios e o valor de mercado dela contratada à parte) e a conta. Virada, a WZS (passo--luz): a frase e o orçamento.
+  // As faixas são as mesmas de FAIXAS em assets/js/maleta.js (0,08 · 0,70 · 0,86): mude nos dois lugares.
+  // MAL_VIRADA vai também na seção (data-virada): é onde o app.js devolve a luz ao fundo.
+  const MAL = { A: 0.08, B: 0.7, C: 0.86 };
+  const maletaRotulo = (m) => `<p class="cap__rotulo rotulo mal__rotulo"><b class="mal__rotulo-noite">${esc(m.rotulo)}</b><span class="mal__aviso">${esc(m.aviso)}</span><b class="mal__rotulo-luz">${esc(m.rotuloLuz)}</b></p>`;
   const maletaPassos = (m) => {
-    const n = m.itens.length, A = 0.08, B = 0.74, C = 0.9, f = (x) => x.toFixed(3);
+    const n = m.itens.length, { A, B, C } = MAL, f = (x) => x.toFixed(3);
     const preco = (it) => `<p class="mal__preco"><span class="mal__rot">${esc(m.mercado)}</span><b>${it.preco.rotulo === "no mercado" ? "" : `<small>${esc(it.preco.rotulo || "a partir de")}</small> `}${esc(it.preco.valor)}</b><i>${esc(it.preco.tipo)}</i></p>`;
-    return passo("0", f(A), `<h2 class="passo__titulo display" id="t-mal">${palavras(m.titulo)}</h2><p class="passo__texto">${rico(m.lead)}</p>`, "passo--abre")
+    return passo("0", f(A), `<h2 class="passo__titulo display" id="t-mal">${palavras(m.titulo)}</h2><p class="passo__texto">${rico(m.lead)}</p>`, "passo--abre passo--noite")
       + m.itens.map((it, i) => passo(f(A + ((B - A) * i) / n), f(A + ((B - A) * (i + 1)) / n), `
         <p class="passo__n mono">${n2(i + 1)} / ${n2(n)}</p>
         <h3 class="passo__titulo display">${esc(it.nome)}</h3>
         ${it.tec?.length ? `<p class="mal__tec">${lista(it.tec, (t) => `<span>${esc(t)}</span>`)}</p>` : ""}
         <p class="passo__texto">${rico(it.chamada)}</p>
         <ul class="mal__lista">${lista(it.beneficios, (x) => `<li>${rico(x)}</li>`)}</ul>
-        ${preco(it)}`, "passo--peca")).join("")
+        ${preco(it)}`, "passo--peca passo--noite")).join("")
       + passo(f(B), f(C), `<h3 class="passo__titulo display">${palavras(m.total.titulo)}</h3>
         <ul class="mal__conta">${lista(m.itens, (it) => `<li><span>${esc(it.nome)}</span><b>${esc(it.preco.valor)}</b><i>${esc(it.preco.tipo)}</i></li>`)}</ul>
         <p class="mal__total"><span class="mal__rot">${esc(m.total.rotulo)}</span><b>${esc(m.total.unico)} <em>+</em> ${esc(m.total.mensal)}</b>${m.total.ano ? `<small>${esc(m.total.ano)}</small>` : ""}</p>
-        <p class="passo__fonte">${esc(m.nota)}</p>`, "passo--conta")
-      + passo(f(C), "1.010", `<h3 class="passo__titulo display">${palavras(m.fechoCap.titulo)}</h3><p class="passo__texto">${rico(m.fechoCap.texto)}</p>`, "passo--fecho");
+        <p class="passo__fonte">${esc(m.nota)}</p>`, "passo--conta passo--noite")
+      + passo(f(C), "1.010", `<p class="mal__chapeu">${esc(m.virada.chapeu)}</p>
+        <h3 class="passo__titulo display">${palavras(m.virada.titulo)}</h3><p class="passo__texto">${rico(m.virada.texto)}</p>
+        <p class="passo__acoes"><a class="btn btn--grande" href="${zap(m.mensagem)}" target="_blank" rel="noopener" data-zap="sites|maleta|virada">${ico("zap")} ${esc(m.virada.cta)}</a></p>`, "passo--fecho passo--luz");
   };
   // depois do capítulo: a frase, o botão do WhatsApp, as vagas, os caminhos menores e de onde vêm os valores
   const maletaFimHtml = (m, pl, v) => `
@@ -283,7 +290,7 @@ export function criarJornadas(h) {
     // a pausa do café: a xícara 3D (cena s-cafe) com a manutenção ao lado
     if (hi.manter) secoes.push(capitulo({ id: "cap-manter", cap: "s-cafe", altura: 220, cena: "texto", rotulo: hi.manter.rotulo, rotuloId: "t-sc", conteudo: passos(hi.manter.passos, "t-sc") }));
     secoes.push(expande("convite-sites", hi.convite, ""));
-    if (s.maleta) secoes.push(capitulo({ id: "cap-maleta", cap: "s-maleta", altura: 430, cena: "texto", cls: "cap--maleta", rotulo: s.maleta.rotulo, rotuloId: "t-mal", conteudo: maletaPassos(s.maleta) }));
+    if (s.maleta) secoes.push(capitulo({ id: "cap-maleta", cap: "s-maleta", altura: 430, cena: "texto", cls: "cap--maleta", rotuloHtml: maletaRotulo(s.maleta), rotuloId: "t-mal", dados: `data-virada="${MAL.C}"`, conteudo: maletaPassos(s.maleta) }));
     secoes.push(s.maleta ? maletaFimHtml(s.maleta, s.planos, vagas.sites) : planosHtml(s.planos, vagas.sites, "sites", whatsapp.mensagens.sites, () => "codigo"));
     secoes.push(faqCurto(s.faq));
     const templates = `<div hidden>${lista(s.projetos, (pj) => `<template id="caso-${pj.slug}">${casoHtml(pj)}</template>`)}</div>`;

@@ -1,7 +1,11 @@
 // Maleta de couro em 3D do capítulo "O que vem na maleta" (Sites).
 // Tudo é geometria e textura desenhada aqui, sem arquivo de modelo: couro com grão (mapa de normais gerado), pesponto,
 // fechos, dobradiças e friso dourados, forro creme, berço de veludo com um nicho por peça e as cinco peças do site.
-// Cada peça sai do nicho com a etiqueta do valor de mercado pendurada.
+// O capítulo tem dois atos (06/12/2026: as pessoas liam o valor de mercado como se fosse o preço da WZS):
+//   noite — o mercado: a maleta fica FECHADA, no escuro, e as peças aparecem soltas, fora dela, cada uma com a etiqueta
+//           do valor de mercado (em vinho, a cor da conta); depois as cinco juntas, que é a conta;
+//   virada — a WZS: as peças somem do ar, os fechos estalam, a tampa abre e sai a luz; as peças já estão nos nichos.
+// O fundo escuro e a volta da luz no papel são do mundo.js (setNoite); aqui ficam a maleta, as peças e o facho.
 // O movimento corre pelo tempo: a rolagem só escolhe o passo (FAIXAS, igual ao capítulo em tools/jornadas.mjs).
 // Só é baixada e montada quando a pessoa chega perto do capítulo (dispositivos.js, pedirMaleta), e a montagem é dividida em
 // etapas, uma por quadro, com as texturas enviadas à placa de vídeo uma a uma: a rolagem não trava enquanto a maleta é feita.
@@ -12,8 +16,8 @@ const suave = (x) => x * x * (3 - 2 * x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const volta = (x) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);   // passa um pouco do ponto e assenta
 
-// intro até 0,08 · uma faixa igual por peça até 0,74 · a conta até 0,90 · o fecho (a maleta fecha) até o fim
-export const FAIXAS = { intro: 0.08, soma: 0.74, fecho: 0.9 };
+// intro até 0,08 · uma faixa igual por peça até 0,70 · a conta até 0,86 · a virada (a maleta abre, com a luz) até o fim
+export const FAIXAS = { intro: 0.08, soma: 0.7, fecho: 0.86 };
 const passoDe = (p, n) => (p < FAIXAS.intro ? -1 : p >= FAIXAS.fecho ? n + 1 : p >= FAIXAS.soma ? n : Math.min(n - 1, Math.floor(((p - FAIXAS.intro) / (FAIXAS.soma - FAIXAS.intro)) * n)));
 
 // medidas da maleta (largura, profundidade, altura da base e da tampa, raio dos cantos, espessura da parede)
@@ -86,6 +90,7 @@ const nitido = (mat) => {
 // papel e telas: sem luz nem tom de câmera, para a cor e o contraste saírem iguais aos do desenho (a luz do estúdio lavava o texto)
 const impresso = (map, extra) => nitido(new THREE.MeshBasicMaterial({ map, toneMapped: false, ...extra }));
 const SANS = '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif', SERIFA = '"Cormorant Garamond", Georgia, serif';
+const VINHO = "#3b4a63";           // a cor da conta do mercado (a mesma de --mercado no CSS): era vinho, virou ardósia em 06/12/2026 ("as cores não bateram")
 function caixa(x, X, Y, w, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, w, h, r); else x.rect(X, Y, w, h); }
 function quebrar(x, txt, largura) { const out = []; let l = ""; for (const p of txt.split(" ")) { const t = l ? l + " " + p : p; if (x.measureText(t).width > largura && l) { out.push(l); l = p; } else l = t; } if (l) out.push(l); return out; }
 // grão do couro: manchas arredondadas (as "células") formam um relevo, e dele sai um mapa de normais que se repete sem emenda.
@@ -116,12 +121,13 @@ function desenharEtiqueta(x, W, H, e, famValor = SERIFA) {
   x.beginPath(); x.moveTo(ch, 0); x.lineTo(W - r, 0); x.quadraticCurveTo(W, 0, W, r); x.lineTo(W, H - r); x.quadraticCurveTo(W, H, W - r, H);
   x.lineTo(r, H); x.quadraticCurveTo(0, H, 0, H - r); x.lineTo(0, ch); x.closePath();
   x.fillStyle = "#fdfaf1"; x.fill();
-  x.save(); x.clip(); x.strokeStyle = "#b8923a"; x.lineWidth = 16; x.stroke(); x.restore();   // friso dourado, só a metade de dentro do traço
-  x.fillStyle = "#b8923a"; x.beginPath(); x.arc(FURO, FURO, 21, 0, 7); x.fill(); x.fillStyle = "#231c0c"; x.beginPath(); x.arc(FURO, FURO, 9, 0, 7); x.fill();
+  // o friso, o ilhós e o "NO MERCADO" são em ardósia (VINHO, que já foi vinho), não em ouro: o ouro é a cor da WZS, e a etiqueta é a conta do mercado
+  x.save(); x.clip(); x.strokeStyle = VINHO; x.lineWidth = 16; x.stroke(); x.restore();   // só a metade de dentro do traço
+  x.fillStyle = VINHO; x.beginPath(); x.arc(FURO, FURO, 21, 0, 7); x.fill(); x.fillStyle = "#0b1020"; x.beginPath(); x.arc(FURO, FURO, 9, 0, 7); x.fill();
   // letras grandes, pesadas e escuras: na tela a etiqueta tem menos da metade deste tamanho
   const cx = W / 2 + 16; x.textAlign = "center"; x.textBaseline = "alphabetic";
-  x.fillStyle = "#5a4410"; x.font = `700 56px ${SANS}`; x.letterSpacing = "7px"; x.fillText("NO MERCADO", cx + 4, 98); x.letterSpacing = "0px";
-  x.fillStyle = "#c8a24c"; x.fillRect(cx - 200, 120, 400, 5);
+  x.fillStyle = VINHO; x.font = `700 56px ${SANS}`; x.letterSpacing = "7px"; x.fillText("NO MERCADO", cx + 4, 98); x.letterSpacing = "0px";
+  x.fillStyle = VINHO; x.fillRect(cx - 200, 120, 400, 5);
   const rot = e.rotulo && e.rotulo !== "no mercado" ? e.rotulo : "";
   x.fillStyle = "#1f2735"; x.font = `600 42px ${SANS}`; if (rot) x.fillText(rot, cx, 172);
   let px = famValor === SANS ? 126 : 152;
@@ -220,6 +226,8 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
   const ouro = new THREE.MeshStandardMaterial({ color: "#c39a42", metalness: 1, roughness: 0.34, envMapIntensity: 1.05 });
   const aco = new THREE.MeshPhysicalMaterial({ color: "#d4d8de", metalness: 1, roughness: 0.22, envMapIntensity: 1.2 });
   const linha = new THREE.MeshBasicMaterial({ color: "#cdbb8c", side: THREE.DoubleSide });
+  // de noite (o ato do mercado) o reflexo do estúdio quase apaga em todos eles: a maleta fica na penumbra
+  const reflexo = [couro, forro, veludo, chaoNicho, branco, grafite, madeira, ouro, aco].map((mat) => [mat, mat.envMapIntensity ?? 1]);
   const m = (g, mat, pai) => { const o = new THREE.Mesh(g, mat); pai.add(o); return o; };
   const LI = L - 2 * E, PIN = P - 2 * E, RI = R - E;   // vão interno
 
@@ -250,6 +258,7 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
   };
   desenharPlaca(); const tPlaca = sobe(cor(cPlaca)); redesenhar.push(() => { desenharPlaca(); tPlaca.needsUpdate = true; });
   const placa = m(folha(0.5, 0.25), nitido(new THREE.MeshStandardMaterial({ map: tPlaca, metalness: 0.3, roughness: 0.46 })), base); placa.position.set(0.82, 0.05 + HF + 0.003, 0.44);
+  reflexo.push([placa.material, 1]);
   // espelhos dos fechos, dobradiças e a alça (na frente)
   for (const x of [-0.78, 0.78]) m(chapa(0.26, 0.13, 0.026), ouro, base).position.set(x, HB - 0.105, P / 2);
   for (const x of [-0.8, 0.8]) { const d = m(new THREE.CylinderGeometry(0.024, 0.024, 0.28, 12), ouro, base); d.rotation.z = Math.PI / 2; d.position.set(x, HB + 0.006, -P / 2 - 0.012); }
@@ -347,16 +356,64 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
     const fio = m(fioGeo, linha, base); fio.visible = false;
     const rep = new THREE.Vector3(d.x, 0.2, d.z), qRep = new THREE.Quaternion().setFromAxisAngle(eixoY, d.ry);
     car.position.copy(rep); car.quaternion.copy(qRep);
-    pecas.push({ d, car, tag, fio, rep, qRep, pos: rep.clone(), q: qRep.clone(), s: 1, e: 0, ts: 1, naConta: false, foco: ocupa(d, d.giro) });
+    // lugar: "nicho" (guardada na maleta) ou "ar" (solta, fora dela: é assim durante a noite, com a tampa fechada)
+    pecas.push({ d, car, tag, fio, rep, qRep, pos: rep.clone(), q: qRep.clone(), s: 1, e: 0, ts: 1, naConta: false, foco: ocupa(d, d.giro), lugar: "nicho" });
     await pausa();
   }
   if (!aTempo) fontes.then(() => redesenhar.forEach((f) => f()));   // as fontes chegaram depois: as texturas com texto são redesenhadas
 
+  // ----- a luz da virada: o clarão sobre o berço, dois fachos cruzados que sobem da boca da maleta e a poeira dourada no facho.
+  // Mistura normal (não aditiva): no papel claro a luz aditiva some; assim ela vira um véu dourado, e no escuro continua luz.
+  const luzG = new THREE.Group(); luzG.visible = false; base.add(luzG);
+  const AF = 2.7, NP = leve ? 16 : 34, fachos = [], sem = [], frestas = [];
+  let clarao = null, poeira = null;
+  {
+    const [c1, x1] = tela2d(128, 128), g1 = x1.createRadialGradient(64, 64, 3, 64, 64, 62);
+    g1.addColorStop(0, "rgba(255,248,226,1)"); g1.addColorStop(0.42, "rgba(255,229,165,.6)"); g1.addColorStop(1, "rgba(255,216,134,0)"); x1.fillStyle = g1; x1.fillRect(0, 0, 128, 128);
+    const tRad = sobe(cor(c1));
+    clarao = m(folha(LI * 1.04, PIN * 1.04), new THREE.MeshBasicMaterial({ map: tRad, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }), luzG); clarao.position.y = 0.05 + HF + 0.01;
+    // facho: forte na boca da maleta, some no alto e nas bordas, e abre um pouco para cima
+    const FW = 128, FH = 256, [c2, x2] = tela2d(FW, FH);
+    for (let j = 0; j < FH; j += 2) {
+      const v = j / FH, larg = (0.98 - 0.4 * v) * FW, a = Math.pow(v, 1.9) * 0.8, x0 = (FW - larg) / 2;   // v = 0 é o alto do facho
+      const g = x2.createLinearGradient(x0, 0, x0 + larg, 0); g.addColorStop(0, "rgba(246,200,112,0)"); g.addColorStop(0.5, `rgba(255,228,160,${a.toFixed(3)})`); g.addColorStop(1, "rgba(246,200,112,0)");
+      x2.fillStyle = g; x2.fillRect(x0, j, larg, 2);
+    }
+    const tFacho = sobe(cor(c2)), gFacho = new THREE.PlaneGeometry(LI * 1.5, AF).translate(0, AF / 2, 0);
+    for (const giro of [0.5, -0.62]) {
+      const f = m(gFacho, new THREE.MeshBasicMaterial({ map: tFacho, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, opacity: 0 }), luzG);
+      f.position.set(0, HB - 0.12, 0.04); f.rotation.y = giro; f.renderOrder = 3; fachos.push(f);
+    }
+    // a fresta: de noite, com a maleta fechada, um fio de luz dourada vaza pela emenda da tampa (o que há lá dentro é a virada)
+    const [c3, x3] = tela2d(128, 64), id = x3.createImageData(128, 64);
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 128; i++) {
+      const v = (j + 0.5) / 64 - 0.5, u = (i + 0.5) / 128, borda = Math.min(1, u / 0.16, (1 - u) / 0.16), a = (Math.exp(-Math.pow(v / 0.045, 2)) + 0.3 * Math.exp(-Math.pow(v / 0.2, 2))) * suave(borda);
+      const k = (j * 128 + i) * 4; id.data[k] = 255; id.data[k + 1] = 214; id.data[k + 2] = 132; id.data[k + 3] = Math.round(255 * Math.min(1, a));
+    }
+    x3.putImageData(id, 0, 0);
+    const mFresta = new THREE.MeshBasicMaterial({ map: sobe(cor(c3)), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
+    for (const [px, pz, ry, w] of [[0, P / 2 + 0.014, 0, L - 2 * R + 0.1], [L / 2 + 0.014, 0, Math.PI / 2, P - 2 * R + 0.1], [-L / 2 - 0.014, 0, Math.PI / 2, P - 2 * R + 0.1]]) {
+      const f = m(new THREE.PlaneGeometry(w, 0.34), mFresta, base); f.position.set(px, HB, pz); f.rotation.y = ry; f.renderOrder = 2; f.visible = false; frestas.push(f);
+    }
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < NP; i++) sem.push([rnd() * 2 - 1, rnd(), rnd() * 2 - 1, 0.6 + rnd() * 0.9]);   // x, fase, z, pressa
+    const gp = new THREE.BufferGeometry(); gp.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
+    poeira = new THREE.Points(gp, new THREE.PointsMaterial({ map: tRad, size: leve ? 0.075 : 0.06, sizeAttenuation: true, transparent: true, depthWrite: false, toneMapped: false, color: "#f0c868", opacity: 0 }));
+    poeira.frustumCulled = false; poeira.renderOrder = 4; luzG.add(poeira);
+  }
+  await pausa();
+
   // ---------- movimento ----------
-  const est = { abre: 0, ent: 0, visto: -9, pos: new THREE.Vector3(), rot: new THREE.Euler(), s: 0.001, ini: true };
+  const est = { abre: 0, luz: 0, kA: 0.3, ent: 0, visto: -9, pos: new THREE.Vector3(), rot: new THREE.Euler(), s: 0.001, ini: true, noSoma: false, somaT: -9 };
   const alvoP = new THREE.Vector3(), alvoQ = new THREE.Quaternion(), qa = new THREE.Quaternion(), qg = new THREE.Quaternion();
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vd = new THREE.Vector3();
-  const repor = () => { est.abre = 0; est.ent = 0; est.ini = true; for (const pc of pecas) { pc.pos.copy(pc.rep); pc.q.copy(pc.qRep); pc.s = 1; pc.e = 0; pc.ts = 1; } };
+  // o que o mundo.js precisa saber para pintar o fundo: quanto de luz sai da maleta e onde fica a boca dela na cena
+  const clima = { luz: 0, abre: 0, pos: new THREE.Vector3() };   // o que o mundo precisa saber: quanto de luz sai, quanto a tampa abriu e de onde
+  // aberta: a pessoa chegou pelo fim do capítulo (subindo a página): a maleta já aparece aberta e acesa
+  const repor = (aberta) => {
+    est.abre = est.luz = aberta ? 1 : 0; est.kA = aberta ? 1 : 0.3; est.ent = 0; est.ini = true; est.noSoma = false;
+    for (const pc of pecas) { pc.pos.copy(pc.rep); pc.q.copy(pc.qRep); pc.s = 1; pc.e = 0; pc.ts = 1; pc.lugar = "nicho"; }
+  };
   // quanto a maleta ocupa na tela, de baixo (a alça) ao alto (a tampa), em unidades dela, para uma inclinação rx
   const ocupaY = (rx, aberta) => { const c = Math.cos(rx), s = Math.sin(rx); return [0.16 * c - 1.16 * s, aberta ? 2.08 * c + 1.6 * s : (HB + HT) * c + 0.85 * s]; };
   const ALTO = (([b, a]) => a - b)(ocupaY(0.72, true));   // o pior caso: aberta e mais deitada
@@ -364,22 +421,45 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
   const liga = (haste, a, b) => { const comp = a.distanceTo(b); haste.position.copy(a).add(b).multiplyScalar(0.5); haste.scale.set(1, Math.max(0.001, comp), 1); haste.quaternion.setFromUnitVectors(eixoY, vd.copy(b).sub(a).normalize()); return comp; };
 
   // p: progresso do capítulo (negativo enquanto ele ainda está chegando na tela; maior que 1 quando já está saindo)
-  function atualizar(dt, t, p, { VW, VH, retrato, reduce }) {
-    if (t - est.visto > 0.6) repor();
+  // noite: quanto do escuro o mundo.js está mostrando (0 a 1); só muda o reflexo dos materiais
+  function atualizar(dt, t, p, { VW, VH, retrato, reduce, noite = 0 }) {
+    if (t - est.visto > 0.6) repor(p >= FAIXAS.fecho);
     est.visto = t; grupo.visible = true;
     const n = pecas.length, chegando = p < 0, saindo = p > 1, passo = chegando ? -1 : passoDe(Math.min(p, 1), n);
-    const fecho = passo === n + 1, soma = passo === n, peca = passo >= 0 && passo < n;
+    const virada = passo === n + 1, soma = passo === n, peca = passo >= 0 && passo < n;
     // a maleta aberta cabe inteira na tela: no computador ocupa 3/4 da altura; no celular, a parte de cima
     const S = retrato ? Math.min((VW * 0.86) / L, (VH * 0.365) / ALTO) : Math.min(1.12, (VW * 0.37) / L, (VH * 0.73) / ALTO);
+    for (const [mat, v] of reflexo) mat.envMapIntensity = v * (1 - 0.72 * noite);
+    // na conta as peças entram uma a uma
+    if (soma && !est.noSoma) est.somaT = t; est.noSoma = soma;
 
-    // os fechos estalam, depois a tampa sobe e passa um pouco do ponto; no fecho, o caminho de volta
-    const querAberta = !fecho && p > -0.1;
-    est.abre = clamp(est.abre + (querAberta ? dt / 1.3 : -dt / 0.85));
+    // a tampa só abre na virada, e só depois que as peças soltas sumiram do ar e já estão guardadas nos nichos.
+    // Os fechos estalam, depois a tampa sobe e passa um pouco do ponto; voltando para a noite, o caminho inverso
+    const querAberta = virada && pecas.every((pc) => pc.lugar === "nicho");
+    est.abre = clamp(est.abre + (querAberta ? dt / 1.3 : -dt / 0.7));
     if (reduce) est.abre = querAberta ? 1 : 0;
     const kFecho = suave(clamp(est.abre / 0.26)), kTampa = clamp((est.abre - 0.2) / 0.8);
     for (const f of fechos) f.rotation.x = -kFecho * 2.15;
     tampa.rotation.x = -(querAberta ? volta(kTampa) : suave(kTampa)) * ABRE;
-    const aberta = est.abre > 0.78;
+    const aberta = est.abre > 0.78, fechada = est.abre < 0.08;
+    // a luz: começa a vazar assim que a tampa descola e cresce com ela
+    est.luz = reduce ? (querAberta ? 1 : 0) : damp(est.luz, querAberta && est.abre > 0.2 ? 1 : 0, querAberta ? 2.4 : 9, dt);
+    {
+      const kf = reduce ? 0 : noite * (0.3 + 0.1 * Math.sin(t * 1.1) + 0.05 * Math.sin(t * 2.7 + 1) + 0.6 * clamp(est.abre / 0.2)) * (1 - clamp((est.abre - 0.2) / 0.16)) * clamp(est.ent * 2);
+      for (const f of frestas) { f.visible = kf > 0.01; f.material.opacity = kf; }
+    }
+    luzG.visible = est.luz > 0.01;
+    if (luzG.visible) {
+      const kl = est.luz, pisca = reduce ? 0 : 1;
+      clarao.material.opacity = kl * (0.82 + 0.08 * pisca * Math.sin(t * 2.3));
+      fachos.forEach((f, j) => { f.material.opacity = kl * (j ? 0.5 : 0.66) * (0.92 + 0.08 * pisca * Math.sin(t * 1.4 + j * 2.2)); f.scale.set(0.86 + 0.14 * kl, 0.2 + 0.8 * suave(kl), 1); });
+      const arr = poeira.geometry.attributes.position.array;
+      for (let i = 0; i < NP; i++) {
+        const q = sem[i], sobeK = (q[1] + t * 0.1 * q[3] * pisca) % 1;
+        arr[i * 3] = q[0] * LI * 0.36 * (1 + sobeK * 0.7) + Math.sin(t * 0.8 + i) * 0.04; arr[i * 3 + 1] = HB * 0.7 + sobeK * AF * 0.82 * suave(kl); arr[i * 3 + 2] = q[2] * PIN * 0.32 * (1 - sobeK * 0.4);
+      }
+      poeira.geometry.attributes.position.needsUpdate = true; poeira.material.opacity = kl * 0.85;
+    }
     {
       const c = Math.cos(tampa.rotation.x), s = Math.sin(tampa.rotation.x);
       for (const b of bracos) {
@@ -388,10 +468,13 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
       }
     }
 
-    // a maleta: sobe com a página, fica mais deitada quando uma peça sai (para ver os nichos) e vira de frente no fecho
-    const rx = retrato ? (peca ? 0.72 : soma ? 0.62 : fecho ? 0.5 : 0.62) : peca ? 0.68 : soma ? 0.58 : fecho ? 0.42 : 0.6;
-    const ry = (retrato ? (fecho ? -0.5 : -0.24) : fecho ? -0.62 : peca || soma ? -0.3 : -0.42) + (reduce ? 0 : Math.sin(t * 0.45) * 0.05);
-    const kA = suave(est.abre), [b0, a0] = ocupaY(rx, false), [b1, a1] = ocupaY(rx, true);
+    // a maleta: sobe com a página. Fechada, na abertura do capítulo, fica mais de frente (fechos e alça à vista);
+    // com as peças soltas no ar fica mais deitada, como quando estava aberta; na virada, aberta, mostra os nichos
+    const rx = retrato ? (peca ? 0.72 : soma || virada ? 0.62 : 0.5) : peca ? 0.68 : soma ? 0.58 : virada ? 0.6 : 0.42;
+    const ry = (retrato ? (peca || soma || virada ? -0.24 : -0.5) : virada ? -0.42 : peca || soma ? -0.3 : -0.62) + (reduce ? 0 : Math.sin(t * 0.45) * 0.05);
+    // o quadro é o da maleta aberta sempre que há algo acima dela (as peças soltas, ou a tampa): fechada e sozinha, ela sobe para o meio
+    est.kA = reduce ? (peca || soma || virada ? 1 : 0.3) : damp(est.kA, peca || soma || virada ? 1 : 0.3, 4, dt);
+    const kA = est.kA, [b0, a0] = ocupaY(rx, false), [b1, a1] = ocupaY(rx, true);
     const meio = ((b0 + a0) / 2) * (1 - kA) + ((b1 + a1) / 2) * kA;   // o meio do que ela ocupa: é ele que fica centrado
     alvoP.set(retrato ? 0 : VW * 0.21, VH * (retrato ? 0.18 : 0.005) - meio * S, 0);   // no celular fica abaixo do rótulo do capítulo e acima do texto
     if (chegando) alvoP.y -= clamp(-p) * VH; else if (saindo) alvoP.y += (p - 1) * VH;
@@ -407,28 +490,40 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
     // em destaque o par cresce até FOCO, mas não passa da faixa livre da tela (ao lado do texto; no celular, a largura toda)
     const kFoco = Math.max(1, Math.min(FOCO, ((retrato ? 0.88 : 0.47) * VW) / (PAR * S * 1.2)));
     pecas.forEach((pc, i) => {
-      const d = pc.d, foco = aberta && passo === i, noAr = aberta && (foco || soma);
-      let esc = 1, tagAlvo = 0, tsAlvo = 1;
-      if (foco) {
-        const bob = reduce ? 0 : Math.sin(t * 1.5 + i) * 0.025, vira = reduce ? 0 : Math.sin(t * 0.8 + i * 1.3) * 0.06;
-        // em destaque a peça e a etiqueta crescem (FOCO) e passam das bordas da tampa: é o tamanho que deixa o texto legível.
-        // Juntas ficam centradas na maleta, e viram de frente para a câmera (desfazem boa parte do giro da maleta: o texto fica reto)
-        esc = d.esc * kFoco; alvoP.set(-((TW + 0.1) * kFoco) / 2 - DESVIO, 1.7 + bob, -0.3);
-        alvoQ.copy(qa.setFromAxisAngle(eixoY, vira - est.rot.y * RETO)).multiply(QX).multiply(qg.setFromAxisAngle(eixoY, d.giro || 0)); tagAlvo = 1; tsAlvo = kFoco;
-      } else if (soma) {
-        const bob = reduce ? 0 : Math.sin(t * 1.2 + i * 1.1) * 0.02;
-        // duas colunas na frente da tampa, paralelas a ela; em cada linha, a peça e a etiqueta juntas ficam centradas na coluna
-        alvoP.set(d.col - (TW * MINI + 0.1 * MINI) / 2, HB + 0.013, -P / 2).addScaledVector(UT, d.lin + bob).addScaledVector(NT, 0.14);
-        esc = d.mini; alvoQ.copy(QT); tagAlvo = 1; tsAlvo = MINI;
-      } else { alvoP.copy(pc.rep); alvoQ.copy(pc.qRep); }
-      // sobe reto para fora do nicho antes de andar de lado; na volta, alinha em cima do nicho antes de descer
-      const dentro = pc.pos.y < HB + 0.2;
-      if (noAr) { if (dentro) { alvoP.x = pc.rep.x; alvoP.z = pc.rep.z; alvoQ.copy(pc.qRep); esc = 1; tagAlvo = 0; } }
-      else if (Math.hypot(pc.pos.x - pc.rep.x, pc.pos.z - pc.rep.z) > 0.05) alvoP.y = Math.max(alvoP.y, HB + 0.32);
-      const kp = reduce ? 60 : noAr ? 7 : 9;
-      pc.pos.x = damp(pc.pos.x, alvoP.x, kp, dt); pc.pos.z = damp(pc.pos.z, alvoP.z, kp, dt); pc.pos.y = damp(pc.pos.y, alvoP.y, noAr && dentro ? 11 : kp, dt);
+      const d = pc.d, foco = !virada && passo === i, naConta = soma && (reduce || t - est.somaT > i * 0.09), noAr = foco || naConta;
+      let esc = 0, tagAlvo = 0, tsAlvo = 1, kp = reduce ? 60 : 8;
+      alvoP.copy(pc.pos); alvoQ.copy(pc.q);   // parada onde está, a menos que um dos casos abaixo diga outra coisa
+      if (pc.lugar === "nicho") {
+        if (virada || !fechada) {
+          // guardada: com a tampa aberta, levita um pouco sobre o nicho, dentro da luz
+          alvoP.copy(pc.rep); alvoQ.copy(pc.qRep); esc = 1;
+          if (virada && aberta) alvoP.y += 0.12 + (reduce ? 0 : Math.sin(t * 1.3 + i * 1.7) * 0.022);
+        } else { pc.lugar = "ar"; pc.s = 0.001; }   // a tampa já fechou sobre ela: passa a existir fora da maleta, ainda invisível
+      }
+      if (pc.lugar === "ar") {
+        if (virada) {
+          // some do ar; assim que sumiu, já está no nicho (a tampa ainda está fechada: ninguém vê a troca)
+          kp = reduce ? 60 : 14;
+          if (pc.s < 0.06) { pc.lugar = "nicho"; pc.pos.copy(pc.rep); pc.q.copy(pc.qRep); pc.s = 1; pc.e = 0; alvoP.copy(pc.rep); alvoQ.copy(pc.qRep); esc = 1; }
+        } else if (foco) {
+          const bob = reduce ? 0 : Math.sin(t * 1.5 + i) * 0.025, vira = reduce ? 0 : Math.sin(t * 0.8 + i * 1.3) * 0.06;
+          // em destaque a peça e a etiqueta crescem (FOCO): é o tamanho que deixa o texto legível. Juntas ficam centradas
+          // sobre a maleta, e viram de frente para a câmera (desfazem boa parte do giro da maleta: o texto fica reto)
+          esc = d.esc * kFoco; alvoP.set(-((TW + 0.1) * kFoco) / 2 - DESVIO, 1.7 + bob, -0.3);
+          alvoQ.copy(qa.setFromAxisAngle(eixoY, vira - est.rot.y * RETO)).multiply(QX).multiply(qg.setFromAxisAngle(eixoY, d.giro || 0)); tsAlvo = kFoco;
+        } else if (naConta) {
+          const bob = reduce ? 0 : Math.sin(t * 1.2 + i * 1.1) * 0.02;
+          // duas colunas acima da maleta, no plano em que a tampa ficaria aberta; em cada linha, a peça e a etiqueta juntas ficam centradas na coluna
+          alvoP.set(d.col - (TW * MINI + 0.1 * MINI) / 2, HB + 0.013, -P / 2).addScaledVector(UT, d.lin + 0.3 + bob).addScaledVector(NT, 0.14);   // +0,3: acima da tampa fechada
+          esc = d.mini; alvoQ.copy(QT); tsAlvo = MINI;
+        } else kp = reduce ? 60 : 13;   // fora de cena: encolhe onde está
+        // surge do escuro: nasce pequena, um pouco atrás e acima do lugar dela, e vem para a frente
+        if (noAr && !virada && pc.s < 0.06) { pc.pos.copy(alvoP); pc.pos.y += 0.22; pc.pos.z -= 0.7; pc.q.copy(alvoQ); }
+        tagAlvo = noAr && !virada && pc.s > esc * 0.55 ? 1 : 0;
+      }
+      pc.pos.x = damp(pc.pos.x, alvoP.x, kp, dt); pc.pos.z = damp(pc.pos.z, alvoP.z, kp, dt); pc.pos.y = damp(pc.pos.y, alvoP.y, kp, dt);
       pc.q.slerp(alvoQ, 1 - Math.exp(-kp * dt)); pc.s = damp(pc.s, esc, kp, dt);
-      pc.car.position.copy(pc.pos); pc.car.quaternion.copy(pc.q); pc.car.scale.setScalar(pc.s);
+      pc.car.position.copy(pc.pos); pc.car.quaternion.copy(pc.q); pc.car.scale.setScalar(Math.max(0.001, pc.s)); pc.car.visible = pc.s > 0.02;
 
       // a etiqueta: pende pelo furo do canto, à direita da peça, presa a ela por um fio; entra balançando até assentar
       if (tagAlvo) pc.naConta = soma;   // ao sumir, continua no jeito em que estava
@@ -446,6 +541,10 @@ export async function criarMaleta({ etiquetas = [], tela = "", fonte = "", leve 
       pc.tag.position.copy(vb); pc.tag.scale.setScalar(Math.max(0.001, pc.e * ts));
       liga(pc.fio, va, vb);
     });
+    // para o fundo: a luz que sai e onde fica a boca da maleta
+    grupo.updateMatrix(); grupo.updateWorldMatrix(true, false);
+    clima.luz = est.luz * (saindo ? clamp(1 - (p - 1) * 1.7) : 1); clima.abre = est.abre;   // saindo da tela, o clarão do fundo vai embora com ela
+    clima.pos.set(0, HB + 0.3, 0.05).applyMatrix4(grupo.matrixWorld);
   }
-  return { grupo, atualizar };
+  return { grupo, atualizar, clima };
 }

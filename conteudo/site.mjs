@@ -236,10 +236,24 @@ export const sites = {
   // total: R$ 5.000 + (150 + 129 + 300 = R$ 579 por mês); no primeiro ano, 5.000 + 12 × 579 = R$ 11.948.
   // As páginas de preço dos produtos não têm data: confira de novo antes de mudar um número. As caixas de "planos" seguem
   // valendo para os botões "comece menor" e para o JSON-LD.
+  //
+  // DOIS ATOS (06/12/2026). Com o site no ar, o Felipe contou que "as pessoas estão achando que é o nosso preço" e pediu:
+  // "mudar a cor do fundo, deixar algo mais malvado, e depois troca e iluminar e assim que abrirmos a maleta surge uma LUZ
+  // 'nós prezamos pela qualidade e o custo-benefício, venha fazer um orçamento'". Ficou assim:
+  //   1. noite (o mercado): o fundo apaga, a maleta fica FECHADA e as peças aparecem soltas, fora dela, com a etiqueta do
+  //      valor de mercado. O rótulo do capítulo diz que é o mercado e o aviso ao lado dele ("não é o preço da WZS
+  //      Studio") fica na tela o tempo todo. Vale para a abertura, as cinco peças e a conta.
+  //   2. virada (a WZS): a maleta abre, a luz sai dela e o fundo volta a ser claro. Aqui não aparece valor nenhum: só a
+  //      frase dele e o botão do orçamento.
+  // Cor fria (ardósia no claro, prata no escuro) = mercado; ouro = WZS: não use ouro nos valores. O valor da WZS continua
+  // fora da página. A 1ª versão usava vinho e rosa para o mercado; ele achou que "as cores não bateram" e pediu "a cor que
+  // combina" e "um escuro mais misterioso": ficaram só as cores da marca, com névoa e um foco de luz no fundo.
   maleta: {
-    rotulo: "O que vem na maleta",
-    titulo: "Tudo o que o seu site *leva junto*.",
-    lead: "Cada peça desta maleta costuma ser contratada à parte, de um fornecedor diferente. Veja o que cada uma faz por você e quanto custa *no mercado*.",
+    rotulo: "Quanto custa no mercado",            // rótulo do capítulo durante a noite
+    aviso: "Não é o preço da WZS Studio",          // fica ao lado do rótulo enquanto houver valor na tela
+    rotuloLuz: "Na WZS Studio",                    // rótulo depois da virada
+    titulo: "Lá fora, cada peça é *uma conta*.",
+    lead: "Site, atendimento, agenda, pré-consulta e manutenção costumam ser contratados à parte, cada um de um fornecedor. Veja quanto o *mercado* cobra por peça. *Não são os nossos valores.*",
     // rótulo acima do valor de cada peça: deixa claro que o número é do mercado, não da WZS
     mercado: "No mercado, contratada à parte",
     // beneficios: o que a peça faz pelo médico (pedido do Felipe em 04/12/2026: mostrar todos, não uma frase só).
@@ -266,9 +280,14 @@ export const sites = {
         beneficios: ["*Conteúdo sempre em dia*: horários, convênios e respostas do assistente", "*Dados de saúde protegidos*", "*Operação contínua*: a recepção segue atendendo e agendando sem você se preocupar"],
         preco: { rotulo: "em torno de", valor: "R$ 300", tipo: "por mês" } },
     ],
-    total: { titulo: "Peça por peça, *no mercado*.", rotulo: "Somando tudo", unico: "R$ 5.000", mensal: "R$ 579 por mês", ano: "Perto de R$ 12 mil no primeiro ano." },
-    // último passo do capítulo: a maleta fecha
-    fechoCap: { titulo: "Na WZS, a maleta *já vem montada*.", texto: "Um projeto só, com as peças *conversando entre si*." },
+    total: { titulo: "A conta do mercado, *peça por peça*.", rotulo: "Somando tudo, no mercado", unico: "R$ 5.000", mensal: "R$ 579 por mês", ano: "Perto de R$ 12 mil no primeiro ano." },
+    // último passo do capítulo, a virada: a maleta abre e sai a luz. A frase é a que o Felipe ditou em 06/12/2026.
+    virada: {
+      chapeu: "Na WZS, a maleta já vem montada",
+      titulo: "Nós prezamos pela *qualidade* e pelo *custo-benefício*.",
+      texto: "Um projeto só, com as peças *conversando entre si*. Venha fazer um orçamento.",
+      cta: "Fazer um orçamento",
+    },
     fecho: "E o valor *pode surpreender*.",
     cta: "Quero saber o valor",
     mensagem: "Olá! Vim pelo portfólio, vi a maleta e quero saber o valor de um site com a recepção digital.",

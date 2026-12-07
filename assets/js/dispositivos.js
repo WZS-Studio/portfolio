@@ -1103,7 +1103,8 @@ varying float vNota;`)
   const ig = (o) => { if (redesenha) desenharIG(o); porNaTela(celU, "A", igT, CEL_ASP, W / H); };
   const comPoster = (src, poster) => { const v = tocar(src); return pronto(v) ? v : imgEl(poster) || v; };
 
-  function atualizar(dt, t, cap, p, ativo) {
+  // noite: quanto do escuro do capítulo da maleta o mundo.js está mostrando (0 a 1)
+  function atualizar(dt, t, cap, p, ativo, noite = 0) {
     const { W: VW, H: VH, retrato } = vista();
     raiz.visible = !!cap && ativo;
     if (!raiz.visible) { pararVideos(); return; }
@@ -1362,7 +1363,7 @@ varying float vNota;`)
       celU.uBordaK.value = giro * 1.3;
     }
     // a maleta se posiciona e anima sozinha, pelo tempo: aqui só chega o progresso do capítulo (negativo enquanto ele sobe)
-    if (cap === "s-maleta") maleta?.atualizar(dt, t, p, { VW, VH, retrato, reduce });
+    if (cap === "s-maleta") maleta?.atualizar(dt, t, p, { VW, VH, retrato, reduce, noite });
     if (cap !== "c-explode" && cap !== "s-recepcao") celU.uLuz.value = 1;
 
     atual.nb.tampa = damp(atual.nb.tampa, nb.s > 0 ? nb.tampa : 1.55, k * 0.7, dt);
@@ -1371,5 +1372,6 @@ varying float vNota;`)
     aplicar(notebook, nb, atual.nb, dt, k);
   }
 
-  return { atualizar, pararVideos, raiz };
+  // luzMaleta: a luz que sai da maleta agora e onde fica a boca dela (para o mundo.js pintar o fundo); null se ela não está em cena
+  return { atualizar, pararVideos, raiz, luzMaleta: () => (maleta && maleta.grupo.visible ? maleta.clima : null) };
 }

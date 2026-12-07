@@ -419,7 +419,28 @@ function capitulos() {
     const notif = $(".notif", cap), notifN = $$("[data-conta]", cap), notifL = $$(".notif__lista li", cap);
     const nomesCamada = $$(".passo .passo__titulo", cap).slice(1).map((h) => h.textContent);
     let passoAtual = -1;
+    // só a maleta (data-virada): o capítulo tem dois atos. "noite" são os valores do mercado, com o fundo escuro; "luz" é a WZS,
+    // quando a maleta abre. A classe no <html> acerta o topo e o rótulo; quem apaga e devolve a luz ao fundo é o mundo 3D.
+    const virada = cap.dataset.virada ? +cap.dataset.virada : null;
+    let atoAtual = "", viraT = 0;
+    const ato = (qual) => {
+      if (virada === null) return;
+      // "is-virando": pouco mais de um segundo, só na passagem da noite para a luz, enquanto a claridade cruza a tela
+      // (o topo continua de noite e a frase da virada espera; veja wzs.css)
+      if (qual !== atoAtual) {
+        clearTimeout(viraT);
+        const virando = atoAtual === "noite" && qual === "luz";
+        html.classList.toggle("is-virando", virando);
+        if (virando) viraT = setTimeout(() => html.classList.remove("is-virando"), 1100);
+        atoAtual = qual;
+        html.classList.toggle("is-noite", qual === "noite");
+        cap.classList.toggle("is-luz", qual === "luz");
+      }
+      // sempre repetido: o mundo 3D pode ter acabado de carregar
+      if (qual === "noite") mundo?.setNoite(1); else mundo?.setNoite(0, qual === "luz" ? "luz" : "apaga");
+    };
     const aplicar = (p) => {
+      if (virada !== null) ato(p < virada ? "noite" : "luz");
       let idx = -1;
       passos.forEach((el, i) => { const on = p >= +el.dataset.de && p < +el.dataset.ate; el.classList.toggle("is-on", on); if (on) idx = i; });
       if (idx !== passoAtual) { if (passoAtual !== -1 && idx !== -1) mundo?.pulsar(1); passoAtual = idx; }
@@ -482,10 +503,14 @@ function capitulos() {
       onUpdate: (self) => { if (self.isActive) aplicar(self.progress); },
       onToggle: (self) => {
         if (self.isActive) { ativo = cap; aplicar(self.progress); mundo?.pulsar(1.15); }
-        else { passos.forEach((el) => el.classList.remove("is-on")); passoAtual = -1; if (ativo === cap) { ativo = null; mundo?.setCap(null); mundo?.setMergulho(0); if (veu) veu.style.opacity = "0"; foraDoPalco?.(); } }
+        else {
+          passos.forEach((el) => el.classList.remove("is-on")); passoAtual = -1;
+          ato(self.progress > 0.5 ? "luz" : "");   // saiu por baixo: continua claro; saiu por cima: a noite se desfaz por igual
+          if (ativo === cap) { ativo = null; mundo?.setCap(null); mundo?.setMergulho(0); if (veu) veu.style.opacity = "0"; foraDoPalco?.(); }
+        }
       },
     });
-    limpar.push(() => st.kill());
+    limpar.push(() => { st.kill(); if (virada !== null) { clearTimeout(viraT); html.classList.remove("is-noite", "is-virando"); cap.classList.remove("is-luz"); mundo?.setNoite(0); } });
     // a maleta não aparece nem some de repente: sobe junto com a página antes de o capítulo prender (progresso de −1 a 0)
     // e vai embora com ela depois que ele solta (de 1 a 2)
     if (nome === "s-maleta") {
