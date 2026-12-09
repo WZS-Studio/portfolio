@@ -1153,3 +1153,10 @@ dialog::backdrop { background: rgba(15, 23, 36, .55); backdrop-filter: blur(6px)
   .voz__onda { height: 90px; }
   .depo { margin-top: 16px; padding: 14px 16px; } .depo blockquote { font-size: 19px; }
 }
+
+/* aviso de cookies (Pixel da Meta só depois do "Aceitar"; medicao.js) */
+.cookies { position: fixed; left: var(--g); bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 130; width: min(440px, calc(100vw - 2 * var(--g))); padding: 18px 20px 16px; border-radius: var(--r); background: var(--papel); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linha-2), var(--sombra-alta); font: 400 14px/1.55 var(--sans); }
+.cookies p { margin: 0 0 14px; }
+.cookies a { color: var(--ouro-escuro); text-decoration: underline; text-underline-offset: 3px; }
+.cookies__acoes { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 760px) { .cookies { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); } }

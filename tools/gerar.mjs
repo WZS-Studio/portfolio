@@ -98,16 +98,16 @@ const FONTES_TOPO = ["cormorant-garamond-latin-v21", "dm-sans-latin-v17", "cormo
 // precisa do domínio dela aqui, senão o navegador bloqueia
 const sha = (s) => `'sha256-${createHash("sha256").update(s).digest("base64")}'`;
 function politica(inlines, med) {
-  const google = med.ga4 || med.gtm, plausible = med.plausible;
+  const google = med.ga4 || med.gtm, plausible = med.plausible, meta = med.metaPixel;
   const fontes = (base, ...extra) => [base, ...extra.filter(Boolean)].join(" ");
   return [
     "default-src 'self'",
-    `script-src ${fontes("'self'", ...inlines.map(sha), google && "https://www.googletagmanager.com", plausible && "https://plausible.io")}`,
+    `script-src ${fontes("'self'", ...inlines.map(sha), google && "https://www.googletagmanager.com", plausible && "https://plausible.io", meta && "https://connect.facebook.net")}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src ${fontes("'self' data: blob:", google && "https://*.google-analytics.com https://*.googletagmanager.com")}`,
+    `img-src ${fontes("'self' data: blob:", google && "https://*.google-analytics.com https://*.googletagmanager.com", meta && "https://www.facebook.com")}`,
     "font-src 'self'",
     "media-src 'self' blob:",
-    `connect-src ${fontes("'self'", google && "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com", plausible && "https://plausible.io")}`,
+    `connect-src ${fontes("'self'", google && "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com", plausible && "https://plausible.io", meta && "https://www.facebook.com https://connect.facebook.net")}`,
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-src 'none'", "worker-src 'self' blob:",
   ].join("; ");
 }
@@ -225,7 +225,7 @@ function rodape() {
       <div><h3>Contato</h3><ul><li><a href="${zap(whatsapp.mensagens.geral)}" target="_blank" rel="noopener" data-zap="rodape|geral|rodape">WhatsApp ${esc(whatsapp.exibicao)}</a></li><li><a href="mailto:${esc(marca.email)}">${esc(marca.email)}</a></li></ul></div>
       <div><h3>Redes</h3><ul>${lista(marca.redes, (r) => `<li><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.rotulo)}</a></li>`)}</ul></div>
     </div>
-    <div class="rodape__base"><span>© ${new Date().getFullYear()} ${esc(marca.nome)}${marca.responsavel ? " · " + esc(marca.responsavel) : ""} · ${esc(marca.cidade)}</span><span><button type="button" id="alternar-cursor" aria-pressed="false">Usar cursor padrão</button></span></div>
+    <div class="rodape__base"><span>© ${new Date().getFullYear()} ${esc(marca.nome)}${marca.responsavel ? " · " + esc(marca.responsavel) : ""} · ${esc(marca.cidade)}</span><span><a href="/privacidade.html">Privacidade</a>${medicao?.metaPixel ? ' · <button type="button" data-cookies="abrir">Cookies</button>' : ""} · <button type="button" id="alternar-cursor" aria-pressed="false">Usar cursor padrão</button></span></div>
   </div>
 </footer>`;
 }
@@ -243,7 +243,7 @@ function doc({ pagina, universo, seo, main, dadosMundo, jsonld = [], zapFixo }) 
   const og = seo.og ? marca.dominio + seo.og : marca.dominio + "/media/og/og-portal.jpg";
   const med = medicao || {};
   const jsInicio = 'document.documentElement.classList.replace("no-js","js");';
-  const jsMedicao = `window.WZS_MEDICAO=${JSON.stringify({ ga4: med.ga4 || "", gtm: med.gtm || "", plausible: med.plausible || "" })};`;
+  const jsMedicao = `window.WZS_MEDICAO=${JSON.stringify({ ga4: med.ga4 || "", gtm: med.gtm || "", plausible: med.plausible || "", metaPixel: med.metaPixel || "" })};`;
   return `<!doctype html>
 <html lang="pt-BR" data-universo="${universo}" class="no-js">
 <head>

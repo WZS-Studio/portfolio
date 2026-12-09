@@ -4,14 +4,64 @@
 // Do atendimento automático: abrir_assistente, assistente_tema (interesse = id do tema), assistente_sem_resposta,
 // assistente_pedido_inicio e assistente_pedido (interesse = a opção escolhida). O que a pessoa digita nunca é medido.
 // Nunca envie dados pessoais: só nomes de especialidade, projeto, vídeo e posição do botão.
+//
+// Pixel da Meta (medicao.metaPixel): nada é baixado da Meta antes do "Aceitar" no aviso de cookies (LGPD).
+// A escolha fica só no navegador (localStorage "wzs-cookies" = "sim" ou "nao"); o botão "Cookies" do rodapé
+// reabre o aviso. Vão para a Meta só PageView, Contact (toque no WhatsApp, com a jornada) e ViewContent
+// (projeto ou vídeo aberto); a especialidade e o que vem do assistente ficam de fora.
 
 const PERMITIDOS = new Set(["especialidade", "origem", "projeto", "video", "conta", "jornada", "interesse", "posicao", "destino"]);
+const CHAVE_COOKIES = "wzs-cookies";
+const PARA_META = {
+  clique_whatsapp: (d) => ["Contact", { content_category: d.jornada || "" }],
+  abrir_projeto: (d) => ["ViewContent", { content_type: "projeto", content_name: d.projeto || "" }],
+  reproduzir_video: (d) => ["ViewContent", { content_type: "video", content_name: d.video || "" }],
+};
 
 function carregar(src, attrs = {}) {
   const s = document.createElement("script");
   s.async = true; s.src = src;
   Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v));
   document.head.appendChild(s);
+}
+
+const lerEscolha = () => { try { return localStorage.getItem(CHAVE_COOKIES); } catch { return null; } };
+const gravarEscolha = (v) => { try { localStorage.setItem(CHAVE_COOKIES, v); } catch { /* navegador sem armazenamento: pergunta de novo na próxima visita */ } };
+
+// o mesmo código-base da Meta (fbevents.js), escrito aqui para não precisar de script inline na página
+let pixelLigado = false;
+function ligarPixel(id) {
+  if (pixelLigado) { window.fbq?.("consent", "grant"); return; }
+  pixelLigado = true;
+  if (!window.fbq) {
+    const f = (window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); });
+    if (!window._fbq) window._fbq = f;
+    f.push = f; f.loaded = true; f.version = "2.0"; f.queue = [];
+    carregar("https://connect.facebook.net/en_US/fbevents.js");
+  }
+  window.fbq("consent", "grant");
+  window.fbq("set", "autoConfig", false, id);   // sem cliques automáticos nem leitura da página: só os eventos de PARA_META
+  window.fbq("init", id);
+  window.fbq("track", "PageView");
+}
+
+function fecharAviso() { document.getElementById("cookies")?.remove(); }
+
+function abrirAviso() {
+  if (document.getElementById("cookies")) return;
+  const caixa = document.createElement("div");
+  caixa.className = "cookies"; caixa.id = "cookies";
+  caixa.setAttribute("role", "region"); caixa.setAttribute("aria-label", "Aviso de cookies");
+  caixa.innerHTML = `<p>Usamos o Pixel da Meta para medir nossos anúncios e mostrá-los a quem já visitou o site. Ele só é ativado se você aceitar. <a href="/privacidade.html#cookies">Política de privacidade</a></p><div class="cookies__acoes"><button type="button" class="btn btn--linha btn--sm" data-cookies="nao">Recusar</button><button type="button" class="btn btn--sm" data-cookies="sim">Aceitar</button></div>`;
+  document.body.appendChild(caixa);
+}
+
+function escolher(valor) {
+  const id = window.WZS_MEDICAO?.metaPixel;
+  gravarEscolha(valor);
+  fecharAviso();
+  if (valor === "sim" && id) ligarPixel(id);
+  if (valor === "nao" && pixelLigado) window.fbq?.("consent", "revoke");   // já aceito antes nesta visita: para de enviar
 }
 
 export function iniciarMedicao() {
@@ -31,6 +81,16 @@ export function iniciarMedicao() {
     window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments); };
     carregar("https://plausible.io/js/script.tagged-events.js", { "data-domain": cfg.plausible, defer: "" });
   }
+  if (cfg.metaPixel) {
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cookies]");
+      if (!b) return;
+      if (b.dataset.cookies === "abrir") abrirAviso(); else escolher(b.dataset.cookies);
+    });
+    const escolha = lerEscolha();
+    if (escolha === "sim") ligarPixel(cfg.metaPixel);
+    else if (escolha !== "nao") abrirAviso();
+  }
 }
 
 export function medir(evento, dados = {}) {
@@ -42,8 +102,9 @@ export function medir(evento, dados = {}) {
     window.dataLayer?.push({ event: evento, ...limpo });
     if (typeof window.gtag === "function" && window.WZS_MEDICAO?.ga4) window.gtag("event", evento, limpo);
     if (typeof window.plausible === "function" && window.WZS_MEDICAO?.plausible) window.plausible(evento, { props: limpo });
+    if (pixelLigado && PARA_META[evento]) window.fbq?.("track", ...PARA_META[evento](limpo));
   } catch { /* medição nunca pode quebrar a página */ }
-  if (/[?&]debug-medicao\b/.test(location.search)) console.info("[medição]", evento, limpo);
+  if (/[?&]debug-medicao\b/.test(location.search)) console.info("[medição]", evento, limpo, pixelLigado && PARA_META[evento] ? "→ Meta" : "");
 }
 
 // páginas novas (navegação sem recarregar) contam como visualização
@@ -52,4 +113,5 @@ export function medirPagina() {
   window.dataLayer?.push({ event: "page_view", page_path: location.pathname, page_title: document.title });
   if (typeof window.gtag === "function" && cfg.ga4) window.gtag("event", "page_view", { page_path: location.pathname, page_title: document.title });
   if (typeof window.plausible === "function" && cfg.plausible) window.plausible("pageview");
+  if (pixelLigado) window.fbq?.("track", "PageView");
 }
