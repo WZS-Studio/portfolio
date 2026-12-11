@@ -69,6 +69,18 @@ function escolher(valor) {
 export function iniciarMedicao() {
   const cfg = window.WZS_MEDICAO || {};
   window.dataLayer = window.dataLayer || [];
+  // Toque no WhatsApp (todo link com data-zap, inclusive os que o assistente cria depois) é medido aqui, antes de tudo:
+  // o Lead da campanha não pode depender do resto do app.js (3D, rolagem, cursor) iniciar sem erro no celular.
+  // Captura: roda antes de qualquer outro clique. auxclick: botão do meio do mouse (abrir em outra aba).
+  const zap = (e) => {
+    if (e.type === "auxclick" && e.button !== 1) return;
+    const a = e.target?.closest?.("[data-zap]");
+    if (!a) return;
+    const [jornada, interesse, posicao] = a.dataset.zap.split("|");
+    medir("clique_whatsapp", { jornada, interesse, posicao });
+  };
+  document.addEventListener("click", zap, true);
+  document.addEventListener("auxclick", zap, true);
   if (cfg.gtm) {
     window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
     carregar(`https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(cfg.gtm)}`);

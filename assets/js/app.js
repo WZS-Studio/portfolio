@@ -112,12 +112,8 @@ function ligarGlobais() {
     const a = e.target.closest("a, button");
     if (!a) return;
 
-    // WhatsApp: mede antes de abrir (o link já leva a mensagem preenchida)
-    if (a.dataset.zap) {
-      const [jornada, interesse, posicao] = a.dataset.zap.split("|");
-      medir("clique_whatsapp", { jornada, interesse, posicao });
-      return;
-    }
+    // WhatsApp: o link abre sozinho, com a mensagem preenchida; o toque já foi medido em medicao.js (Lead da Meta)
+    if (a.dataset.zap) return;
     if (a.dataset.atendente) { e.preventDefault(); abrirAtendente(a.dataset.atendente); return; }
     if (a.dataset.abrirCaso) { e.preventDefault(); abrirCaso(a.dataset.abrirCaso, a); return; }
     if (a.dataset.play) { e.preventDefault(); abrirVideo(a); return; }

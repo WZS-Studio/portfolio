@@ -97,7 +97,7 @@ export function criarAtendente({ botao, medir = () => {}, aoAbrir, aoFechar } = 
 
   const linkZap = ({ rotulo, mensagem, interesse = "geral" }) => el("a", {
     class: "btn btn--sm atd__zap", href: `https://wa.me/${D.numero}?text=${encodeURIComponent(mensagem)}`, target: "_blank", rel: "noopener",
-    "data-zap": `${pagina()}|${interesse}|assistente`,      // o app.js mede o clique (clique_whatsapp)
+    "data-zap": `${pagina()}|${interesse}|assistente`,      // o medicao.js mede o clique (clique_whatsapp)
   }, ico("i-zap"), rotulo);
 
   function linkPagina(l) {
