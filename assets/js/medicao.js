@@ -5,17 +5,19 @@
 // assistente_pedido_inicio e assistente_pedido (interesse = a opção escolhida). O que a pessoa digita nunca é medido.
 // Nunca envie dados pessoais: só nomes de especialidade, projeto, vídeo e posição do botão.
 //
-// Pixel da Meta (medicao.metaPixel): nada é baixado da Meta antes do "Aceitar" no aviso de cookies (LGPD).
-// A escolha fica só no navegador (localStorage "wzs-cookies" = "sim" ou "nao"); o botão "Cookies" do rodapé
-// reabre o aviso. Vão para a Meta só PageView, Contact (toque no WhatsApp, com a jornada) e ViewContent
-// (projeto ou vídeo aberto); a especialidade e o que vem do assistente ficam de fora.
+// Pixel da Meta (medicao.metaPixel): liga quando a pessoa entra, e o aviso de cookies deixa recusar (LGPD,
+// legítimo interesse com opção de recusa; decisão de 11/12/2026 para a campanha medir o toque no WhatsApp).
+// A escolha fica só no navegador (localStorage "wzs-cookies" = "sim" ou "nao"): "nao" revoga na visita atual e
+// deixa o Pixel desligado nas próximas; o botão "Cookies" do rodapé reabre o aviso. Vão para a Meta só PageView, Lead + Contact (toque no WhatsApp, com a jornada: o Lead é o
+// resultado das campanhas de cadastro no site) e ViewContent (projeto ou vídeo aberto); a especialidade e o que
+// vem do assistente ficam de fora.
 
 const PERMITIDOS = new Set(["especialidade", "origem", "projeto", "video", "conta", "jornada", "interesse", "posicao", "destino"]);
 const CHAVE_COOKIES = "wzs-cookies";
-const PARA_META = {
-  clique_whatsapp: (d) => ["Contact", { content_category: d.jornada || "" }],
-  abrir_projeto: (d) => ["ViewContent", { content_type: "projeto", content_name: d.projeto || "" }],
-  reproduzir_video: (d) => ["ViewContent", { content_type: "video", content_name: d.video || "" }],
+const PARA_META = {   // cada ação do site vira um ou mais eventos da Meta
+  clique_whatsapp: (d) => [["Lead", { content_category: d.jornada || "" }], ["Contact", { content_category: d.jornada || "" }]],
+  abrir_projeto: (d) => [["ViewContent", { content_type: "projeto", content_name: d.projeto || "" }]],
+  reproduzir_video: (d) => [["ViewContent", { content_type: "video", content_name: d.video || "" }]],
 };
 
 function carregar(src, attrs = {}) {
@@ -52,7 +54,7 @@ function abrirAviso() {
   const caixa = document.createElement("div");
   caixa.className = "cookies"; caixa.id = "cookies";
   caixa.setAttribute("role", "region"); caixa.setAttribute("aria-label", "Aviso de cookies");
-  caixa.innerHTML = `<p>Usamos o Pixel da Meta para medir nossos anúncios e mostrá-los a quem já visitou o site. Ele só é ativado se você aceitar. <a href="/privacidade.html#cookies">Política de privacidade</a></p><div class="cookies__acoes"><button type="button" class="btn btn--linha btn--sm" data-cookies="nao">Recusar</button><button type="button" class="btn btn--sm" data-cookies="sim">Aceitar</button></div>`;
+  caixa.innerHTML = `<p>Usamos o Pixel da Meta para medir nossos anúncios e mostrá-los a quem já visitou o site. Se não quiser, toque em Recusar. <a href="/privacidade.html#cookies">Política de privacidade</a></p><div class="cookies__acoes"><button type="button" class="btn btn--linha btn--sm" data-cookies="nao">Recusar</button><button type="button" class="btn btn--sm" data-cookies="sim">Ok</button></div>`;
   document.body.appendChild(caixa);
 }
 
@@ -61,7 +63,7 @@ function escolher(valor) {
   gravarEscolha(valor);
   fecharAviso();
   if (valor === "sim" && id) ligarPixel(id);
-  if (valor === "nao" && pixelLigado) window.fbq?.("consent", "revoke");   // já aceito antes nesta visita: para de enviar
+  if (valor === "nao" && pixelLigado) window.fbq?.("consent", "revoke");   // recusou com o Pixel já ligado: para de enviar
 }
 
 export function iniciarMedicao() {
@@ -88,8 +90,8 @@ export function iniciarMedicao() {
       if (b.dataset.cookies === "abrir") abrirAviso(); else escolher(b.dataset.cookies);
     });
     const escolha = lerEscolha();
-    if (escolha === "sim") ligarPixel(cfg.metaPixel);
-    else if (escolha !== "nao") abrirAviso();
+    if (escolha !== "nao") ligarPixel(cfg.metaPixel);   // liga ao entrar; quem já recusou fica sem Pixel
+    if (!escolha) abrirAviso();
   }
 }
 
@@ -102,7 +104,7 @@ export function medir(evento, dados = {}) {
     window.dataLayer?.push({ event: evento, ...limpo });
     if (typeof window.gtag === "function" && window.WZS_MEDICAO?.ga4) window.gtag("event", evento, limpo);
     if (typeof window.plausible === "function" && window.WZS_MEDICAO?.plausible) window.plausible(evento, { props: limpo });
-    if (pixelLigado && PARA_META[evento]) window.fbq?.("track", ...PARA_META[evento](limpo));
+    if (pixelLigado && PARA_META[evento]) for (const [nome, params] of PARA_META[evento](limpo)) window.fbq?.("track", nome, params);
   } catch { /* medição nunca pode quebrar a página */ }
   if (/[?&]debug-medicao\b/.test(location.search)) console.info("[medição]", evento, limpo, pixelLigado && PARA_META[evento] ? "→ Meta" : "");
 }

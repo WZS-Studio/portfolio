@@ -79,7 +79,7 @@ export const medicao = {
   gtm: "",          // ex.: "GTM-XXXXXXX"
   plausible: "",    // ex.: "wzsstudio.com.br"
   // Pixel da Meta (conjunto de dados "WZS Studio - site", portfólio felipen.med, criado em 09/12/2026).
-  // Só carrega depois do "Aceitar" no aviso de cookies (LGPD); vazio desliga o Pixel e o aviso.
+  // Liga quando a pessoa entra, e o aviso de cookies deixa recusar (LGPD); vazio desliga o Pixel e o aviso.
   metaPixel: "1168993039227887",
 };
 
