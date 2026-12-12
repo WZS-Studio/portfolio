@@ -5,37 +5,15 @@
   "outputDirectory": "publico",
   "trailingSlash": true,
   "redirects": [
-    { "source": "/portfolio", "destination": "/", "statusCode": 301 },
-    { "source": "/portfolio/:path*", "destination": "/:path*", "statusCode": 301 },
+    { "source": "/portfolio/:resto(.*)", "destination": "/:resto", "statusCode": 301 },
     { "source": "/index.html", "destination": "/", "statusCode": 301 },
     { "source": "/sites/index.html", "destination": "/sites/", "statusCode": 301 },
     { "source": "/criativos/index.html", "destination": "/criativos/", "statusCode": 301 },
 
-    { "source": "/lucastosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
-    { "source": "/lucastosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
-    { "source": "/LucasTosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
-    { "source": "/LucasTosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
-    { "source": "/Lucastosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
-    { "source": "/Lucastosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
-
-    { "source": "/compasso", "destination": "/COMPASSO/", "statusCode": 301 },
-    { "source": "/compasso/:path*", "destination": "/COMPASSO/:path*", "statusCode": 301 },
-    { "source": "/Compasso", "destination": "/COMPASSO/", "statusCode": 301 },
-    { "source": "/Compasso/:path*", "destination": "/COMPASSO/:path*", "statusCode": 301 },
-
-    { "source": "/AulaPatologia", "destination": "/aulapatologia/", "statusCode": 301 },
-    { "source": "/AulaPatologia/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
-    { "source": "/Aulapatologia", "destination": "/aulapatologia/", "statusCode": 301 },
-    { "source": "/Aulapatologia/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
-    { "source": "/AULAPATOLOGIA", "destination": "/aulapatologia/", "statusCode": 301 },
-    { "source": "/AULAPATOLOGIA/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
-
-    { "source": "/AulaFarmacologia", "destination": "/aulafarmacologia/", "statusCode": 301 },
-    { "source": "/AulaFarmacologia/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 },
-    { "source": "/Aulafarmacologia", "destination": "/aulafarmacologia/", "statusCode": 301 },
-    { "source": "/Aulafarmacologia/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 },
-    { "source": "/AULAFARMACOLOGIA", "destination": "/aulafarmacologia/", "statusCode": 301 },
-    { "source": "/AULAFARMACOLOGIA/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 }
+    { "source": "/:pasta((?!LUCASTOSI)[lL][uU][cC][aA][sS][tT][oO][sS][iI])/:resto(.*)", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/:pasta((?!COMPASSO)[cC][oO][mM][pP][aA][sS][sS][oO])/:resto(.*)", "destination": "/COMPASSO/:resto", "statusCode": 301 },
+    { "source": "/:pasta((?!aulapatologia)[aA][uU][lL][aA][pP][aA][tT][oO][lL][oO][gG][iI][aA])/:resto(.*)", "destination": "/aulapatologia/:resto", "statusCode": 301 },
+    { "source": "/:pasta((?!aulafarmacologia)[aA][uU][lL][aA][fF][aA][rR][mM][aA][cC][oO][lL][oO][gG][iI][aA])/:resto(.*)", "destination": "/aulafarmacologia/:resto", "statusCode": 301 }
   ],
   "headers": [
     {
