@@ -10,7 +10,7 @@ export function criarJornadas(h) {
   const faixas = (n, ini = 0, fim = 1) => Array.from({ length: n }, (_, i) => [ini + ((fim - ini) * i) / n, i === n - 1 ? 1.01 : ini + ((fim - ini) * (i + 1)) / n].map((x) => x.toFixed(3)));
   const titulo = (t, texto, tag = "h3", id = "") => `<${tag} class="passo__titulo display"${id ? ` id="${id}"` : ""}>${palavras(t)}</${tag}>${texto ? `<p class="passo__texto">${rico(texto)}</p>` : ""}`;
   const numero = (x) => `<p class="passo__num display" style="--n:${[...String(x.numero)].length}">${esc(x.numero)}</p><p class="passo__texto">${rico(x.texto)}</p>${x.fonte ? `<p class="passo__fonte">${esc(x.fonte)}</p>` : ""}`;
-  // selo da parceria de hospedagem: "mini" dentro de um capítulo, completo (com texto e botão) abaixo dos planos
+  // selo da parceria de hospedagem: "mini" dentro de um capítulo. O completo, abaixo dos planos, saiu em 12/12/2026 a pedido do Felipe
   const selo = (pc, mini) => !pc ? "" : `<aside class="parceria${mini ? " parceria--mini" : " sobe"}" aria-label="${esc(pc.rotulo)}: WZS Studio e ${esc(pc.nome)}">
   <span class="parceria__selo" aria-hidden="true"><svg viewBox="0 0 424 422"><use href="#wzs-mark"/></svg><span class="parceria__x">×</span><img class="parceria__logo" src="${esc(midiaV(pc.logo))}" alt="" width="536" height="138" decoding="async"></span>
   ${mini ? `<span class="parceria__txt"><b class="parceria__mini">${esc(pc.rotulo)}</b></span>`
@@ -37,8 +37,8 @@ export function criarJornadas(h) {
     return rc.passos.map((x, i) => passo(f[i][0], f[i][1], (i ? `<p class="passo__n mono">${n2(i)} / ${n2(n)} · ${esc(x.nome)}</p>` : "")
       + titulo(x.titulo, x.texto, i ? "h3" : "h2", i ? "" : id)
       + (x.demo && rc.demo ? `<div class="passo__acoes"><a class="btn" href="${esc(rc.demo.url)}" target="_blank" rel="noopener" data-cursor="Abrir demonstração">${esc(rc.demo.rotulo)} ${ico("seta")}</a></div><p class="passo__fonte">${esc(rc.demo.nota)}</p>` : ""),
-      // os passos trocam de lado com o notebook: nos ímpares o texto fica à direita (só no computador)
-      i % 2 ? "passo--dir" : "")).join(""); };
+      // o texto fica sempre à esquerda; o notebook muda de plano à direita dele (até 12/12/2026 os dois trocavam de lado a cada passo)
+      "")).join(""); };
 
   // dados: atributos a mais na seção; rotuloHtml: o rótulo já montado (a maleta troca de rótulo no meio do capítulo)
   const capitulo = ({ id, cap, altura, cena, alt, rotulo, rotuloHtml = "", rotuloId, conteudo, extra = "", cls = "", centro = false, dados = "" }) => `
@@ -191,7 +191,6 @@ export function criarJornadas(h) {
       </article>`)}
     </div>
     ${pl.nota ? `<p class="planos__nota">${rico(pl.nota)}</p>` : ""}
-    ${jornada === "sites" ? selo(sites.parceria, false) : ""}
     <p class="contato__alt sobe">Prefere escrever do seu jeito? <a href="${zap(whatsapp.mensagens.geral)}" target="_blank" rel="noopener" data-zap="${jornada}|geral|planos">${esc(whatsapp.exibicao)}</a> <a href="mailto:${esc(marca.email)}">${esc(marca.email)}</a></p>
   </div>
 </section>`;
@@ -233,7 +232,6 @@ export function criarJornadas(h) {
       <p class="maleta__menor sobe">${esc(m.menor)} ${lista(pl.itens.filter((x) => x.slug !== "site-do-zero"), (it) => `<a class="maleta__chip" href="${zap(whatsapp.mensagens.sites(it.interesse))}" target="_blank" rel="noopener" data-zap="sites|${esc(it.interesse)}|maleta">${esc(it.nome)} ${ico("seta")}</a>`)}</p>
     </div>
     <div class="maleta__nota sobe"><p>${esc(m.nota)}</p>${m.fontes?.length ? `<details><summary>De onde vêm os valores</summary><ul>${lista(m.fontes, (f) => `<li>${esc(f.item)}: ${(f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener nofollow">${esc(f.nome)} ↗</a>` : esc(f.nome)).replace(/R\$ /g, () => "R$&nbsp;")}${f.data ? ` · ${esc(f.data)}` : ""}</li>`)}</ul></details>` : ""}</div>
-    ${selo(sites.parceria, false)}
     <p class="contato__alt sobe">Prefere escrever do seu jeito? <a href="${zap(whatsapp.mensagens.geral)}" target="_blank" rel="noopener" data-zap="sites|geral|planos">${esc(whatsapp.exibicao)}</a> <a href="mailto:${esc(marca.email)}">${esc(marca.email)}</a></p>
   </div>
 </section>`;

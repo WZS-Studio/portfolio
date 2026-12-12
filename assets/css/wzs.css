@@ -276,7 +276,6 @@ html[data-universo="portal"] .troca { opacity: 0; visibility: hidden; }
   -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size .75s var(--ease-out) .45s; }
 .passo__texto .acc ~ .acc { transition-delay: .95s; }
 .passo.is-on .passo__texto .acc, .caps-estaticos .passo__texto .acc { background-size: 100% 64%; }
-.cap--recepcao.rec-js .passo:not(.rec-ok) .passo__texto .acc { background-size: 0% 64%; transition: none; }
 .cap__texto--centro .parceria--mini { margin-left: auto; margin-right: auto; }
 /* número grande: serifa, ouro escuro e um fio dourado embaixo; sempre numa linha (--n = quantas letras) */
 .passo__num { --nk: .46; position: relative; white-space: nowrap; color: var(--ouro-escuro); line-height: .9; letter-spacing: -.03em; padding-bottom: .16em;
@@ -298,10 +297,9 @@ html[data-universo="portal"] .troca { opacity: 0; visibility: hidden; }
 .cap--painel .passo__titulo { font-size: clamp(40px, 4.4vw, 74px); }
 .cap--invertido .cap__texto { left: auto; right: var(--g); top: 60%; height: 52svh; }
 .cap--invertido .cap__rotulo { left: auto; right: var(--g); }
-/* recepção digital: o notebook troca de lado a cada passo e o texto vai para o lado livre (assets/js/dispositivos.js, s-recepcao) */
+/* recepção digital: o texto fica à esquerda e o notebook, à direita, muda de plano a cada passo (assets/js/dispositivos.js, s-recepcao) */
 .cap--recepcao .cap__texto { right: var(--g); width: auto; }
 .cap--recepcao .passo { right: auto; width: min(540px, 34vw); }
-.cap--recepcao .passo--dir { left: auto; right: 0; }
 .cap--recepcao .passo__titulo { font-size: clamp(40px, 4.6vw, 84px); }
 .cap--recepcao .passo__texto { font-size: clamp(17px, 1.4vw, 22px); }
 /* a legenda do que a gravação mostra naquele segundo, embaixo do aparelho (preenchida pelo dispositivos.js) */
@@ -319,10 +317,6 @@ html[data-universo="portal"] .troca { opacity: 0; visibility: hidden; }
 .rec-legenda.troca span { animation: rec-troca .45s var(--ease-out); }
 @keyframes rec-troca { from { opacity: 0; transform: translateY(6px); } }
 @keyframes rec-pulsa { 50% { opacity: .4; } }
-/* o aparelho atravessa a tela na troca de passo: com o 3D rodando (rec-js), o texto só aparece quando o dispositivos.js
-   marca o passo com rec-ok, depois que o aparelho passou; o texto que sai some rápido, antes de ele chegar */
-.cap--recepcao.rec-js .passo:not(.rec-ok) { opacity: 0; visibility: hidden; transition: opacity .2s var(--ease), visibility 0s .2s; }
-.js .cap--recepcao.rec-js .passo:not(.rec-ok) .l { animation: none; }
 
 /* barras de antes/depois (MedGrind) */
 .barras { margin-top: 26px; display: grid; gap: 12px; max-width: 520px; }
@@ -352,7 +346,7 @@ html[data-universo="portal"] .troca { opacity: 0; visibility: hidden; }
   .cap--painel .passo__titulo { font-size: clamp(28px, 8vw, 40px); }
   .cap--painel .passo__texto { font-size: 15px; margin-top: 4px; }
   .cap--invertido .cap__texto { left: 20px; right: 20px; top: auto; bottom: 4svh; height: 32svh; }
-  .cap--recepcao .passo, .cap--recepcao .passo--dir { left: 0; right: 0; width: auto; }
+  .cap--recepcao .passo { left: 0; right: 0; width: auto; }
   .rec-legenda { display: none; }
   /* o celular aproxima e pode passar atrás do texto: papel limpo atrás dele */
   .cap--recepcao .cap__palco::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 128px; pointer-events: none; background: linear-gradient(var(--papel) 72%, rgba(255, 255, 255, 0)); }

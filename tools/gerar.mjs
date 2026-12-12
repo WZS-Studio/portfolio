@@ -359,7 +359,7 @@ const dadosMundo = {
         const parada = x.tela === "inicio" || x.tela === "alerta";
         const tela = (t) => parada ? { img: midiaV(`${R}${x.tela === "inicio" ? "assistente" : "alerta"}-${t}.webp`), kb: KB[`${x.tela}-${t}`], legenda: LEGENDA[x.tela] }
           : { v: hv(`${R}${x.tela}-${t}.mp4`), poster: midiaV(`${R}${x.tela}-${t}.webp`), foco: foco[`${x.tela}-${t}`] };
-        return { celular: !!x.celular, nb: x.celular ? null : tela("notebook"), cel: tela("celular") };
+        return { tela: x.tela, celular: !!x.celular, nb: x.celular ? null : tela("notebook"), cel: tela("celular") };
       });
     })(),
     obra: { faixa: midiaV("/media/sites/valter/obra-desk.webp"), faixaCel: midiaV("/media/sites/valter/obra-cel.webp"), desk: midiaV("/media/sites/valter/desk-1.webp"), cel: midiaV("/media/sites/valter/cel-1.webp") },

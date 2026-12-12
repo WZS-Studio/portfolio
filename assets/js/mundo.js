@@ -707,7 +707,7 @@ export function criarMundo(canvas, { telas = [], reels = [], midia = {}, matcaps
     const noiteVista = st.noite * (1 - smoother(Math.min(1, st.dia / 0.75)));   // quanto do escuro ainda está na tela
     st.noiteV = noiteVista;
     sol.intensity = 1.6 * (1 - 0.62 * noiteVista); sol.color.setRGB(1 - 0.32 * noiteVista, 1 - 0.2 * noiteVista, 1);   // de noite, uma luz fria e fraca
-    disp.atualizar(dt, t, st.cap, st.capP, st.universo !== "portal", noiteVista);
+    disp.atualizar(dt, t, st.cap, st.capP, st.universo !== "portal", noiteVista, st.ptr);
     // a luz que sai da maleta pinta o papel em volta dela e acende a luz pontual (a da logo, que neste capítulo está fora de cena)
     const lm = disp.luzMaleta();
     fundoU.uNoite.value = st.noite; fundoU.uDia.value = st.dia; fundoU.uBrilho.value = lm ? lm.luz : 0;

@@ -199,7 +199,7 @@ export const sites = {
     convite: "Vamos construir o seu?",
   },
 
-  // parceria de hospedagem (o selo aparece no capítulo "Para manter" e abaixo dos planos)
+  // parceria de hospedagem (o selo aparece no capítulo "Para manter"; o bloco abaixo dos planos saiu em 12/12/2026)
   parceria: {
     nome: "MasterSite", rotulo: "Parceria de hospedagem", logo: "/assets/mastersite-logo.webp",
     texto: "A hospedagem do site é paga à parte. A WZS Studio tem parceria com a MasterSite para colocar o seu site no ar.",

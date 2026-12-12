@@ -649,8 +649,9 @@ function capitulos() {
     limpar.push(() => { st.kill(); if (virada !== null) { clearTimeout(viraT); html.classList.remove("is-noite", "is-virando"); cap.classList.remove("is-luz"); mundo?.setNoite(0); } });
     // a parada de cada passo fica em 60% da faixa dele: o que acende no começo do passo já acendeu, e sobra folga até a
     // troca seguinte (no celular uma arrastada comprida passa da parada antes de voltar para ela).
-    // "segura": quanto o passo fica parado depois do deslize; na recepção é mais, porque o texto espera o notebook atravessar
-    lista.push({ cap, st, segura: nome === "s-recepcao" ? 0.9 : 0.3,
+    // "segura": quanto o passo fica parado depois do deslize; na recepção é um pouco mais, para a tela trocar e a gravação
+    // começar (até 12/12/2026 era 0,9 s, porque o texto esperava o notebook atravessar a tela)
+    lista.push({ cap, st, segura: nome === "s-recepcao" ? 0.45 : 0.3,
       passos: passos.map((el) => { const de = +el.dataset.de, ate = Math.min(1, +el.dataset.ate); return { de, ate, f: de + (ate - de) * 0.6 }; }) });
     // a maleta não aparece nem some de repente: sobe junto com a página antes de o capítulo prender (progresso de −1 a 0)
     // e vai embora com ela depois que ele solta (de 1 a 2)
