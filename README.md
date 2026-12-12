@@ -99,13 +99,14 @@ Abra http://localhost:5190 (o servidor entende `/sites/`, `/criativos/`, o 404 e
 
 ## Publicação
 
-O site fica na hospedagem da MasterSite (cPanel), no domínio [wzsstudio.com.br](https://wzsstudio.com.br).
+O site fica na **Vercel** (time MedGrind, projeto ligado a este repositório), no domínio [wzsstudio.com.br](https://wzsstudio.com.br). Até dezembro de 2026 ficava na hospedagem da MasterSite (cPanel).
 
 1. Rode `node tools/otimizar-midia.mjs` e `node tools/gerar.mjs` e confira localmente.
-2. Faça o commit e o push na `main`.
-3. No cPanel: **Git™ Version Control → WZS-Studio/portfolio → Manage → Pull or Deploy** → **Update from Remote** e **Deploy HEAD Commit**.
+2. Faça o commit e o push na `main`. A Vercel publica sozinha cada push na `main`; os outros branches viram uma prévia com endereço próprio.
 
-O [`.cpanel.yml`](.cpanel.yml) copia só o que o site usa: as páginas, `assets/`, `media/` e as pastas antigas de vídeo. `conteudo/`, `tools/`, `midia/`, `previews/`, `qrcode/` e `logo-3d.html` (ferramenta interna, bloqueada no `.htaccess`) ficam só no repositório.
+Na Vercel, o build roda `node tools/saida-vercel.mjs`, que monta a pasta `publico/` só com o que o site usa: a lista do [`.cpanel.yml`](.cpanel.yml) (as páginas, `assets/`, `media/`, as pastas antigas de vídeo e as páginas de clientes em subpasta), menos o `.htaccess`. `conteudo/`, `tools/`, `midia/`, `previews/`, `qrcode/` e `logo-3d.html` (ferramenta interna) ficam só no repositório. Para publicar uma pasta nova, acrescente-a ao `cp -R` do `.cpanel.yml`.
+
+Redirecionamentos (`/lucastosi`, `/compasso`, `/portfolio/…`, `index.html`), cabeçalhos de segurança e cache ficam no [`vercel.json`](vercel.json): são as mesmas regras do [`.htaccess`](.htaccess), que continua aqui só como referência. O `www` vai para o domínio sem `www` pela configuração de domínios da Vercel.
 
 ---
 

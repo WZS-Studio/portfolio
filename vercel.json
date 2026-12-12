@@ -1,0 +1,62 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node tools/saida-vercel.mjs",
+  "outputDirectory": "publico",
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/portfolio", "destination": "/", "statusCode": 301 },
+    { "source": "/portfolio/:path*", "destination": "/:path*", "statusCode": 301 },
+    { "source": "/index.html", "destination": "/", "statusCode": 301 },
+    { "source": "/sites/index.html", "destination": "/sites/", "statusCode": 301 },
+    { "source": "/criativos/index.html", "destination": "/criativos/", "statusCode": 301 },
+
+    { "source": "/lucastosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/lucastosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/LucasTosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/LucasTosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/Lucastosi", "destination": "/LUCASTOSI/", "statusCode": 301 },
+    { "source": "/Lucastosi/:path*", "destination": "/LUCASTOSI/", "statusCode": 301 },
+
+    { "source": "/compasso", "destination": "/COMPASSO/", "statusCode": 301 },
+    { "source": "/compasso/:path*", "destination": "/COMPASSO/:path*", "statusCode": 301 },
+    { "source": "/Compasso", "destination": "/COMPASSO/", "statusCode": 301 },
+    { "source": "/Compasso/:path*", "destination": "/COMPASSO/:path*", "statusCode": 301 },
+
+    { "source": "/AulaPatologia", "destination": "/aulapatologia/", "statusCode": 301 },
+    { "source": "/AulaPatologia/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
+    { "source": "/Aulapatologia", "destination": "/aulapatologia/", "statusCode": 301 },
+    { "source": "/Aulapatologia/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
+    { "source": "/AULAPATOLOGIA", "destination": "/aulapatologia/", "statusCode": 301 },
+    { "source": "/AULAPATOLOGIA/:path*", "destination": "/aulapatologia/:path*", "statusCode": 301 },
+
+    { "source": "/AulaFarmacologia", "destination": "/aulafarmacologia/", "statusCode": 301 },
+    { "source": "/AulaFarmacologia/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 },
+    { "source": "/Aulafarmacologia", "destination": "/aulafarmacologia/", "statusCode": 301 },
+    { "source": "/Aulafarmacologia/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 },
+    { "source": "/AULAFARMACOLOGIA", "destination": "/aulafarmacologia/", "statusCode": 301 },
+    { "source": "/AULAFARMACOLOGIA/:path*", "destination": "/aulafarmacologia/:path*", "statusCode": 301 }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(css|js|woff2)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/(.*)\\.(png|jpg|jpeg|webp|avif|svg|mp4|webm|bin|mp3)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }]
+    }
+  ]
+}

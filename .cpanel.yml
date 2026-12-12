@@ -1,4 +1,5 @@
-# Publicação na hospedagem da MasterSite (cPanel → Git Version Control → Deploy HEAD Commit).
+# A lista do que vai para o ar. Até dezembro de 2026 o cPanel da MasterSite usava este arquivo (Git Version Control → Deploy HEAD Commit);
+# agora a Vercel lê a mesma lista pelo tools/saida-vercel.mjs (menos o .htaccess, cujas regras estão no vercel.json).
 # Copia só o que o site usa; conteudo/, tools/, midia/, previews/, qrcode/ e logo-3d.html (ferramenta interna) ficam apenas no repositório.
 # As páginas (index.html, sites/, criativos/) são geradas por `node tools/gerar.mjs` antes do commit.
 # LUCASTOSI/ é a landing do livro do Dr. Lucas Tosi, gerada no projeto livro-revolucao-mulher-40 (dist/ copiado aqui).
